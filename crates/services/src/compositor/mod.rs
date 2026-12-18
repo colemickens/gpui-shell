@@ -2,7 +2,9 @@
 //!
 //! This module provides an event-driven subscriber for monitoring compositor state
 //! (workspaces, monitors, active window, keyboard layout) and executing commands.
-//! It supports multiple compositor backends (Hyprland, Niri, Mango).
+//! It supports dedicated IPC backends (Hyprland, Niri, Mango), a generic Wayland
+//! protocol backend (`ext-workspace-v1`, `zwlr-foreign-toplevel`, `xdg-output`),
+//! and a no-op fallback when no compositor interface is available.
 //!
 //! Uses incremental updates with direct Mutable mutation for efficiency.
 
@@ -10,10 +12,11 @@ pub mod hyprland;
 pub mod mango;
 pub mod niri;
 pub mod types;
+pub mod wayland;
 
 use anyhow::Result;
 use futures_signals::signal::{Mutable, MutableSignalCloned};
-use tracing::info;
+use tracing::{debug, info, warn};
 
 use crate::jobs::JobQueue;
 use crate::lifecycle::{Lifecycle, ManagedService, ServiceMode};
@@ -35,35 +38,59 @@ pub struct CompositorSubscriber {
     backend: CompositorBackend,
     lifecycle: Lifecycle,
     jobs: JobQueue<CompositorCommand>,
+    wayland_refresh: Option<wayland::RefreshHandle>,
 }
 
 impl CompositorSubscriber {
     /// Create a new compositor subscriber and start monitoring.
     ///
-    /// Automatically detects the running compositor backend.
-    /// Returns an error if no supported compositor is detected.
+    /// Automatically detects the running compositor backend, falling back to
+    /// standard Wayland extension protocols and finally to a no-op backend.
     pub async fn new() -> Result<Self> {
-        let backend = detect_backend().ok_or_else(|| {
-            anyhow::anyhow!("No supported compositor detected (Hyprland, Niri or Mango)")
-        })?;
+        let mut backend = detect_backend();
+        let mut niri_stream = None;
+        let mut wayland_boot = None;
+
+        let initial_state = match backend {
+            CompositorBackend::Hyprland => hyprland::fetch_full_state()?,
+            CompositorBackend::Niri => {
+                let stream = niri::bootstrap()?;
+                let snapshot = stream.snapshot();
+                niri_stream = Some(stream);
+                snapshot
+            }
+            CompositorBackend::Mango => mango::fetch_full_state()?,
+            CompositorBackend::Wayland => match wayland::bootstrap() {
+                Ok(boot) => {
+                    let snapshot = boot.snapshot();
+                    wayland_boot = Some(boot);
+                    snapshot
+                }
+                Err(err) => {
+                    warn!(
+                        "Generic Wayland compositor backend failed to initialize ({err:#}); falling back to no-op"
+                    );
+                    backend = CompositorBackend::None;
+                    CompositorState::default()
+                }
+            },
+            CompositorBackend::None => CompositorState::default(),
+        };
 
         info!("Detected compositor backend: {}", backend.name());
 
-        // Fetch initial state
-        let (initial_state, niri_stream) = match backend {
-            CompositorBackend::Hyprland => (hyprland::fetch_full_state()?, None),
-            CompositorBackend::Niri => {
-                let stream = niri::bootstrap()?;
-                (stream.snapshot(), Some(stream))
-            }
-            CompositorBackend::Mango => (mango::fetch_full_state()?, None),
-        };
-
         let data = Mutable::new(initial_state);
         let lifecycle = Lifecycle::new(ServiceMode::Eager);
-        let token = lifecycle.begin();
+        let jobs = JobQueue::new("Compositor");
 
-        // Blocking socket listeners, each on its own thread and retried on EOF.
+        if backend == CompositorBackend::None {
+            return Ok(Self::unavailable());
+        }
+
+        let token = lifecycle.begin();
+        let mut wayland_refresh = None;
+
+        // Blocking listeners, each on its own thread and retried on disconnect.
         match backend {
             CompositorBackend::Hyprland => hyprland::start_listener(data.clone(), token.clone()),
             CompositorBackend::Niri => {
@@ -72,15 +99,26 @@ impl CompositorSubscriber {
                 }
             }
             CompositorBackend::Mango => mango::start_listener(data.clone(), token.clone()),
+            CompositorBackend::Wayland => {
+                if let Some(boot) = wayland_boot {
+                    wayland_refresh = Some(wayland::start_listener(
+                        data.clone(),
+                        token.clone(),
+                        &jobs,
+                        boot,
+                    )?);
+                }
+            }
+            CompositorBackend::None => unreachable!(),
         }
 
-        // Every backend's IPC is a blocking socket round trip (two on Mango
-        // for a workspace switch), so commands run on the blocking pool,
-        // one at a time and in order, never on the caller's (UI) thread.
-        let jobs = JobQueue::new("Compositor");
-        jobs.run(token.clone(), move |command| async move {
-            tokio::task::spawn_blocking(move || execute(backend, command)).await?
-        });
+        // IPC backends use blocking socket round trips on the blocking pool;
+        // the Wayland backend drains `jobs` directly on its event-loop thread.
+        if backend != CompositorBackend::Wayland {
+            jobs.run(token.clone(), move |command| async move {
+                tokio::task::spawn_blocking(move || execute(backend, command)).await?
+            });
+        }
         token.active();
 
         Ok(Self {
@@ -88,7 +126,21 @@ impl CompositorSubscriber {
             backend,
             lifecycle,
             jobs,
+            wayland_refresh,
         })
+    }
+
+    /// Build a read-only no-op subscriber when no compositor backend is available.
+    fn unavailable() -> Self {
+        let lifecycle = Lifecycle::new(ServiceMode::Eager);
+        lifecycle.set_unavailable();
+        Self {
+            data: Mutable::new(CompositorState::default()),
+            backend: CompositorBackend::None,
+            lifecycle,
+            jobs: JobQueue::new("Compositor"),
+            wayland_refresh: None,
+        }
     }
 
     /// Get a signal that emits when compositor state changes.
@@ -108,6 +160,10 @@ impl CompositorSubscriber {
 
     /// Queue a compositor command. Failures are logged.
     pub fn dispatch(&self, command: CompositorCommand) {
+        if self.backend == CompositorBackend::None {
+            debug!("Compositor unavailable, ignoring command: {:?}", command);
+            return;
+        }
         self.jobs.send(command);
     }
 
@@ -120,6 +176,13 @@ impl CompositorSubscriber {
             CompositorBackend::Hyprland => hyprland::fetch_full_state()?,
             CompositorBackend::Niri => return niri::refresh(&self.data),
             CompositorBackend::Mango => mango::fetch_full_state()?,
+            CompositorBackend::Wayland => {
+                if let Some(refresh) = &self.wayland_refresh {
+                    refresh.trigger();
+                }
+                return Ok(());
+            }
+            CompositorBackend::None => return Ok(()),
         };
         self.data.set_neq(new_state);
         Ok(())
@@ -178,24 +241,81 @@ impl ManagedService for CompositorSubscriber {
     }
 }
 
-/// Run one command against the backend (blocking IPC).
+/// Run one command against an IPC backend (blocking).
 fn execute(backend: CompositorBackend, command: CompositorCommand) -> Result<()> {
     match backend {
         CompositorBackend::Hyprland => hyprland::execute_command(command),
         CompositorBackend::Niri => niri::execute_command(command),
         CompositorBackend::Mango => mango::execute_command(command),
+        CompositorBackend::Wayland | CompositorBackend::None => Ok(()),
     }
 }
 
 /// Detect which compositor backend is available.
-fn detect_backend() -> Option<CompositorBackend> {
-    if hyprland::is_available() {
-        Some(CompositorBackend::Hyprland)
-    } else if niri::is_available() {
-        Some(CompositorBackend::Niri)
-    } else if mango::is_available() {
-        Some(CompositorBackend::Mango)
+fn detect_backend() -> CompositorBackend {
+    detect_backend_from(
+        hyprland::is_available(),
+        niri::is_available(),
+        mango::is_available(),
+        wayland::is_available(),
+    )
+}
+
+fn detect_backend_from(
+    hyprland: bool,
+    niri: bool,
+    mango: bool,
+    wayland: bool,
+) -> CompositorBackend {
+    if hyprland {
+        CompositorBackend::Hyprland
+    } else if niri {
+        CompositorBackend::Niri
+    } else if mango {
+        CompositorBackend::Mango
+    } else if wayland {
+        CompositorBackend::Wayland
     } else {
-        None
+        CompositorBackend::None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ServiceStatus;
+
+    #[test]
+    fn backend_detection_prefers_dedicated_ipc_then_wayland_then_none() {
+        assert_eq!(
+            detect_backend_from(true, true, true, true),
+            CompositorBackend::Hyprland
+        );
+        assert_eq!(
+            detect_backend_from(false, true, true, true),
+            CompositorBackend::Niri
+        );
+        assert_eq!(
+            detect_backend_from(false, false, true, true),
+            CompositorBackend::Mango
+        );
+        assert_eq!(
+            detect_backend_from(false, false, false, true),
+            CompositorBackend::Wayland
+        );
+        assert_eq!(
+            detect_backend_from(false, false, false, false),
+            CompositorBackend::None
+        );
+    }
+
+    #[test]
+    fn unavailable_backend_is_inert_and_does_not_fail() {
+        let sub = CompositorSubscriber::unavailable();
+        assert_eq!(sub.backend(), CompositorBackend::None);
+        assert_eq!(sub.status(), ServiceStatus::Unavailable);
+        assert_eq!(sub.get(), CompositorState::default());
+        sub.dispatch(CompositorCommand::FocusWorkspace(1));
+        assert!(sub.refresh().is_ok());
     }
 }

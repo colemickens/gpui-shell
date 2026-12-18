@@ -47,7 +47,9 @@ Every service works the same way (the strip at the bottom of the diagram):
   at runtime.
 
 The compositor is the exception: it connects at startup, can't be stopped,
-and picks its backend (Hyprland, Niri or Mango) at runtime.
+and picks its backend at runtime (Hyprland, Niri, or Mango IPC; falling back
+to standard Wayland extension protocols, and finally to a no-op backend when
+unavailable).
 
 ## Windows
 

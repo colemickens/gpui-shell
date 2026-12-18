@@ -168,6 +168,8 @@ pub enum CompositorBackend {
     Hyprland,
     Niri,
     Mango,
+    Wayland,
+    None,
 }
 
 impl CompositorBackend {
@@ -177,6 +179,8 @@ impl CompositorBackend {
             CompositorBackend::Hyprland => "Hyprland",
             CompositorBackend::Niri => "Niri",
             CompositorBackend::Mango => "Mango",
+            CompositorBackend::Wayland => "Wayland",
+            CompositorBackend::None => "None",
         }
     }
 }

@@ -5506,6 +5506,7 @@ dependencies = [
  "image",
  "inotify",
  "itertools 0.15.0",
+ "libc",
  "libpulse-binding",
  "niri-ipc",
  "pipewire",
@@ -5516,6 +5517,9 @@ dependencies = [
  "tokio",
  "tracing",
  "udev",
+ "wayland-client",
+ "wayland-protocols",
+ "wayland-protocols-wlr",
  "zbus",
 ]
 

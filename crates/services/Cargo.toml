@@ -15,6 +15,10 @@ hyprland.workspace = true
 niri-ipc.workspace = true
 tokio.workspace = true
 inotify.workspace = true
+libc.workspace = true
+wayland-client.workspace = true
+wayland-protocols.workspace = true
+wayland-protocols-wlr.workspace = true
 image = { workspace = true, features = ["png", "jpeg", "webp", "gif", "bmp"] }
 
 pipewire = "0.10"

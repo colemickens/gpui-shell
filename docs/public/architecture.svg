@@ -101,8 +101,8 @@
   <text class="s" x="40" y="182">tray items · notify senders</text>
 
   <rect class="sys" x="24" y="212" width="220" height="64" rx="8"/>
-  <text class="t" x="40" y="236">Compositor IPC</text>
-  <text class="s" x="40" y="258">Hyprland · Niri · Mango</text>
+  <text class="t" x="40" y="236">Compositor IPC / Wayland</text>
+  <text class="s" x="40" y="258">Hyprland · Niri · Mango · wl</text>
 
   <rect class="sys" x="24" y="292" width="220" height="80" rx="8"/>
   <text class="t" x="40" y="316">Audio &amp; hardware</text>
