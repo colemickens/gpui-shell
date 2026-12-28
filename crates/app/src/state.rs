@@ -57,8 +57,7 @@ pub(crate) fn monitor_for_display<'a>(
 /// two thirds of the true logical size.
 ///
 /// Returns `None` when the compositor backend does not publish monitor
-/// geometry (the Niri backend leaves it at zero), leaving the caller to
-/// fall back to gpui's own bounds.
+/// geometry, leaving the caller to fall back to gpui's own bounds.
 pub(crate) fn logical_display_size(
     display_id: Option<DisplayId>,
     cx: &App,

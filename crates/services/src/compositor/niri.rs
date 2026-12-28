@@ -91,20 +91,25 @@ pub fn execute_command(cmd: CompositorCommand) -> Result<()> {
 pub(super) struct Bootstrap {
     reader: BufReader<UnixStream>,
     state: EventStreamState,
+    outputs: HashMap<String, niri_ipc::Output>,
 }
 
 impl Bootstrap {
     pub(super) fn snapshot(&self) -> CompositorState {
-        map_state(&self.state)
+        map_state(&self.state, &self.outputs)
     }
 
     fn publish(&self, data: &Mutable<CompositorState>) {
-        publish_state(&self.state, data);
+        publish_state(&self.state, &self.outputs, data);
     }
 }
 
-fn publish_state(state: &EventStreamState, data: &Mutable<CompositorState>) {
-    let mut snapshot = map_state(state);
+fn publish_state(
+    state: &EventStreamState,
+    outputs: &HashMap<String, niri_ipc::Output>,
+    data: &Mutable<CompositorState>,
+) {
+    let mut snapshot = map_state(state, outputs);
     let mut current = data.lock_mut();
     if state.keyboard_layouts.keyboard_layouts.is_none() {
         snapshot
@@ -123,7 +128,12 @@ pub fn refresh(data: &Mutable<CompositorState>) -> Result<()> {
 }
 
 pub(super) fn bootstrap() -> Result<Bootstrap> {
-    bootstrap_stream(connect()?, Duration::from_secs(5))
+    let mut boot = bootstrap_stream(connect()?, Duration::from_secs(5))?;
+    match fetch_outputs() {
+        Ok(outputs) => boot.outputs = outputs,
+        Err(err) => tracing::warn!("Failed to query Niri outputs: {err:#}"),
+    }
+    Ok(boot)
 }
 
 // Only windows and workspaces gate readiness; keyboard layouts may arrive later.
@@ -169,7 +179,11 @@ fn bootstrap_stream(mut stream: UnixStream, timeout: Duration) -> Result<Bootstr
         if workspaces && windows {
             reader.get_ref().set_read_timeout(None)?;
             reader.get_ref().set_write_timeout(None)?;
-            return Ok(Bootstrap { reader, state });
+            return Ok(Bootstrap {
+                reader,
+                state,
+                outputs: HashMap::new(),
+            });
         }
     }
 }
@@ -246,6 +260,7 @@ fn run_listener(
     let Bootstrap {
         mut reader,
         mut state,
+        mut outputs,
     } = stream;
     token.active();
     let mut line = String::new();
@@ -259,9 +274,16 @@ fn run_listener(
         }
         let event: Event =
             serde_json::from_str(&line).context("Invalid Niri event (incompatible IPC schema)")?;
+        let refresh_outputs = matches!(
+            event,
+            Event::WorkspacesChanged { .. } | Event::ConfigLoaded { failed: false }
+        );
         apply_event(&mut state, event)?;
+        if refresh_outputs && let Ok(fresh) = fetch_outputs() {
+            outputs = fresh;
+        }
         if token.alive() {
-            publish_state(&state, data);
+            publish_state(&state, &outputs, data);
         }
     }
 }
@@ -292,8 +314,48 @@ fn send_action(action: Action) -> Result<()> {
     reply.map_err(|e| anyhow!("Niri error: {}", e)).map(|_| ())
 }
 
+/// Query output geometry from niri via a one-shot IPC request.
+fn fetch_outputs() -> Result<HashMap<String, niri_ipc::Output>> {
+    let mut stream = connect()?;
+    stream.set_read_timeout(Some(Duration::from_secs(2)))?;
+    stream.set_write_timeout(Some(Duration::from_secs(2)))?;
+
+    stream.write_all(b"\"Outputs\"\n")?;
+    stream.flush()?;
+
+    let mut reader = BufReader::new(stream);
+    let mut response_line = String::new();
+    reader.read_line(&mut response_line)?;
+
+    let reply: Reply =
+        serde_json::from_str(&response_line).context("Failed to parse Niri Outputs reply")?;
+    match reply.map_err(|e| anyhow!("Niri error: {e}"))? {
+        Response::Outputs(outputs) => Ok(outputs),
+        other => anyhow::bail!("Unexpected Niri Outputs response: {other:?}"),
+    }
+}
+
+/// Extract `(x, y, width, height, scale)` in logical coordinates for a niri output.
+fn output_geometry(output: &niri_ipc::Output) -> Option<(i32, i32, u32, u32, f32)> {
+    if let Some(logical) = &output.logical
+        && logical.width > 0
+        && logical.height > 0
+    {
+        // Niri's logical dimensions already account for fractional scale and transform.
+        return Some((logical.x, logical.y, logical.width, logical.height, 1.0));
+    }
+    let mode = output.current_mode.and_then(|idx| output.modes.get(idx))?;
+    if mode.width > 0 && mode.height > 0 {
+        return Some((0, 0, u32::from(mode.width), u32::from(mode.height), 1.0));
+    }
+    None
+}
+
 /// Map niri's internal EventStreamState to our generic CompositorState.
-fn map_state(niri: &EventStreamState) -> CompositorState {
+fn map_state(
+    niri: &EventStreamState,
+    output_info: &HashMap<String, niri_ipc::Output>,
+) -> CompositorState {
     // Build a map of output name -> active workspace id
     let output_to_active_ws: HashMap<_, _> = niri
         .workspaces
@@ -349,15 +411,25 @@ fn map_state(niri: &EventStreamState) -> CompositorState {
     // Build monitors
     let monitors: Vec<Monitor> = output_to_active_ws
         .iter()
-        .map(|(name, active_ws_id)| Monitor {
-            id: outputs
-                .iter()
-                .position(|o| *o == name)
-                .map_or(-1, |i| i as i128),
-            name: name.clone(),
-            active_workspace_id: *active_ws_id,
-            special_workspace_id: -1,
-            ..Default::default()
+        .map(|(name, active_ws_id)| {
+            let (x, y, width, height, scale) = output_info
+                .get(name)
+                .and_then(output_geometry)
+                .unwrap_or((0, 0, 0, 0, 0.0));
+            Monitor {
+                id: outputs
+                    .iter()
+                    .position(|o| *o == name)
+                    .map_or(-1, |i| i as i128),
+                name: name.clone(),
+                active_workspace_id: *active_ws_id,
+                special_workspace_id: -1,
+                width,
+                height,
+                x,
+                y,
+                scale,
+            }
         })
         .collect();
 
@@ -705,11 +777,12 @@ mod tests {
         next.publish(&data);
         let mut pending = next.state;
         apply_event(&mut pending, serde_json::from_str(FOCUS_NONE).unwrap()).unwrap();
-        publish_state(&pending, &data);
+        publish_state(&pending, &HashMap::new(), &data);
         assert_eq!(data.lock_ref().keyboard_layout, "English");
         let next = Bootstrap {
             reader: next.reader,
             state: pending,
+            outputs: HashMap::new(),
         };
         let lifecycle = Lifecycle::new(ServiceMode::Eager);
         done.send(()).unwrap();
@@ -744,5 +817,38 @@ mod tests {
         assert!(run_listener(&data, &lifecycle.begin(), boot).is_err());
         assert!(signal.next().now_or_never().is_none());
         thread.join().unwrap();
+    }
+
+    #[test]
+    fn map_state_populates_logical_monitor_geometry_from_outputs() {
+        let boot = bootstrap_fixture(format!("{WORKSPACES}{WINDOWS}")).unwrap();
+        let outputs: HashMap<String, niri_ipc::Output> = serde_json::from_str(
+            r#"{
+                "DP-1": {
+                    "name": "DP-1",
+                    "make": "Test",
+                    "model": "Panel",
+                    "serial": null,
+                    "physical_size": [300, 200],
+                    "modes": [{"width": 2880, "height": 1800, "refresh_rate": 120000, "is_preferred": true}],
+                    "current_mode": 0,
+                    "is_custom_mode": false,
+                    "vrr_supported": false,
+                    "vrr_enabled": false,
+                    "logical": {"x": 100, "y": 200, "width": 2057, "height": 1286, "scale": 1.4, "transform": "Normal"}
+                }
+            }"#,
+        )
+        .unwrap();
+
+        let state = map_state(&boot.state, &outputs);
+        assert_eq!(state.monitors.len(), 1);
+        let monitor = &state.monitors[0];
+        assert_eq!(monitor.name, "DP-1");
+        assert_eq!(monitor.x, 100);
+        assert_eq!(monitor.y, 200);
+        assert_eq!(monitor.width, 2057);
+        assert_eq!(monitor.height, 1286);
+        assert_eq!(monitor.scale, 1.0);
     }
 }
