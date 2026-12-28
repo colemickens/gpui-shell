@@ -211,6 +211,17 @@ pub fn window_options(
     }
 }
 
+/// Snapshot of compositor monitor geometry used to detect output changes.
+fn monitor_geometry_snapshot(state: &services::CompositorState) -> Vec<(String, u32, u32, u32)> {
+    let mut monitors: Vec<_> = state
+        .monitors
+        .iter()
+        .map(|m| (m.name.clone(), m.width, m.height, m.scale.to_bits()))
+        .collect();
+    monitors.sort_unstable();
+    monitors
+}
+
 /// Initialize the bar using the current global config.
 pub fn init(cx: &mut App) {
     // Only the anchor, exclusive zone and margins need new windows; `Bar`
@@ -224,26 +235,63 @@ pub fn init(cx: &mut App) {
         .dedupe()
         .to_stream();
 
+    let monitors = crate::state::AppState::compositor(cx)
+        .subscribe()
+        .map(|state| monitor_geometry_snapshot(&state))
+        .dedupe_cloned()
+        .to_stream();
+
     cx.spawn(async move |cx| {
-        // Small delay to allow Wayland to enumerate displays
+        // Small delay to allow Wayland to enumerate displays, retrying briefly
+        // if no outputs have been advertised yet.
         cx.background_executor()
             .timer(std::time::Duration::from_millis(100))
             .await;
+        for _ in 0..40 {
+            if !cx.update(|cx| cx.displays().is_empty()) {
+                break;
+            }
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(50))
+                .await;
+        }
 
         tracing::info!("Bar opened");
 
         // Frame strips first, so a floating bar sits inside the frame; the
         // dock last, so it sits beside the bar. See `reload`.
-        cx.update(|cx| {
+        let mut last_monitors = cx.update(|cx| {
+            let snapshot = monitor_geometry_snapshot(&crate::state::AppState::compositor(cx).get());
             crate::frame::reopen(cx);
             open_all_bar_windows(cx);
             crate::dock::reload(cx);
+            snapshot
         });
 
-        let mut layout = layout.skip(1);
-        while layout.next().await.is_some() {
-            tracing::info!("Bar layout changed; reopening bar windows");
-            cx.update(reload);
+        enum ReloadTrigger {
+            Layout,
+            Monitors(Vec<(String, u32, u32, u32)>),
+        }
+
+        let mut triggers = futures::stream::select(
+            layout.skip(1).map(|_| ReloadTrigger::Layout),
+            monitors.map(ReloadTrigger::Monitors),
+        );
+
+        while let Some(trigger) = triggers.next().await {
+            match trigger {
+                ReloadTrigger::Layout => {
+                    tracing::info!("Bar layout changed; reopening bar windows");
+                    cx.update(reload);
+                }
+                ReloadTrigger::Monitors(snapshot) => {
+                    if snapshot != last_monitors {
+                        last_monitors = snapshot;
+                        tracing::info!("Monitor geometry changed; reopening bar windows");
+                        cx.update(reload);
+                    }
+                }
+            }
         }
     })
     .detach();
