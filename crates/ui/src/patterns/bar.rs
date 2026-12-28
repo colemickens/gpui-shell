@@ -153,6 +153,8 @@ impl RenderOnce for BarSurface {
                 |el, radius| el.rounded(radius).when(self.border, |el| el.border_1()),
             );
 
+        let gap = self.segment_gap;
+        let has_center = !self.center.is_empty();
         let root = if vertical {
             root.flex_col()
                 .items_center()
@@ -164,14 +166,22 @@ impl RenderOnce for BarSurface {
             root.items_center()
                 .px(self.padding)
                 .py(self.inset)
+                .when(!has_center, |el| el.justify_between().gap(gap))
                 .when(border && edge == BarEdge::Top, |el| el.border_b_1())
                 .when(border && edge == BarEdge::Bottom, |el| el.border_t_1())
         };
 
-        let gap = self.segment_gap;
-        root.child(section(vertical, Align::Start, gap, self.start))
-            .child(section(vertical, Align::Center, gap, self.center))
-            .child(section(vertical, Align::End, gap, self.end))
+        root.child(section(vertical, Align::Start, gap, has_center, self.start))
+            .when(vertical || has_center, |el| {
+                el.child(section(
+                    vertical,
+                    Align::Center,
+                    gap,
+                    has_center,
+                    self.center,
+                ))
+            })
+            .child(section(vertical, Align::End, gap, has_center, self.end))
     }
 }
 
@@ -179,6 +189,7 @@ fn section(
     vertical: bool,
     align: Align,
     gap: Pixels,
+    has_center: bool,
     segments: Vec<AnyElement>,
 ) -> impl IntoElement {
     if vertical {
@@ -201,13 +212,14 @@ fn section(
         div()
             .flex()
             .h_full()
+            .min_w(px(0.))
             .items_center()
-            .flex_1()
+            .when(has_center, |el| el.flex_1())
             .gap(gap)
             .map(|el| match align {
-                Align::Start => el.justify_start(),
+                Align::Start => el.justify_start().overflow_hidden(),
                 Align::Center => el.justify_center().overflow_hidden(),
-                Align::End => el.justify_end(),
+                Align::End => el.justify_end().overflow_hidden(),
             })
             .children(segments)
     }
