@@ -3,7 +3,7 @@
 use futures_signals::signal::Mutable;
 use gpui::{App, Global};
 
-use super::{ActiveConfig, BarConfig, DockConfig, FrameConfig, PanelsConfig, State};
+use super::{ActiveConfig, BarConfig, DockConfig, FrameConfig, PanelsConfig, State, ThemeConfig};
 
 /// Effective config values, republished with `set_neq` after every reload or
 /// state write, so an edit to one section wakes only that section's watchers.
@@ -12,6 +12,7 @@ pub struct ConfigSignals {
     pub dock: Mutable<DockConfig>,
     pub frame: Mutable<FrameConfig>,
     pub panels: Mutable<PanelsConfig>,
+    pub theme: Mutable<ThemeConfig>,
     /// [`State::pinned`]: the UI's list, else `dock.pinned`.
     pub pinned: Mutable<Vec<String>>,
     /// Bumped on every publish, for pages that show the whole config.
@@ -27,6 +28,7 @@ impl ConfigSignals {
             dock: Mutable::new(cx.config().dock.clone()),
             frame: Mutable::new(cx.config().frame.clone()),
             panels: Mutable::new(cx.config().panels.clone()),
+            theme: Mutable::new(cx.config().theme.clone()),
             pinned: Mutable::new(State::pinned(cx).to_vec()),
             revision: Mutable::new(0),
         };
@@ -44,6 +46,7 @@ impl ConfigSignals {
         signals.dock.set_neq(cx.config().dock.clone());
         signals.frame.set_neq(cx.config().frame.clone());
         signals.panels.set_neq(cx.config().panels.clone());
+        signals.theme.set_neq(cx.config().theme.clone());
         signals.pinned.set_neq(State::pinned(cx).to_vec());
         signals.revision.set(signals.revision.get() + 1);
     }

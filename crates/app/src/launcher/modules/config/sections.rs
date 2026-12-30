@@ -22,7 +22,7 @@ use crate::bar::modules::{
     TrayConfig, WorkspacesConfig as BarWorkspacesConfig,
 };
 use crate::config::ActiveConfig;
-use crate::config::{Config, FrameConfig};
+use crate::config::{Config, FrameConfig, ThemeConfig};
 use crate::control_center::ControlCenterConfig;
 use crate::dock::config::{
     DockAlign, DockConfig, DockHoverEffect, DockMonitors, DockStyle, DockVisibility,
@@ -128,6 +128,14 @@ impl Editable for Config {
                         |c: &mut Self| &mut c.panels,
                     )
                     .icon(IconName::Layout),
+                    Field::nested(
+                        "theme",
+                        "Light and dark themes",
+                        |c: &Self| &c.theme,
+                        |c: &mut Self| &mut c.theme,
+                    )
+                    .icon(IconName::Moon)
+                    .describe("What to wear in each mode, following the desktop"),
                 ],
             ),
             Group::new(
@@ -1045,6 +1053,21 @@ impl Editable for PanelsConfig {
     }
 }
 
+impl Editable for ThemeConfig {
+    fn title() -> &'static str {
+        "Light and dark themes"
+    }
+
+    fn fields() -> Vec<Field<Self>> {
+        vec![
+            Field::text("default_dark", "Dark mode", lens!(default_dark))
+                .describe("A theme's name, or the path of a base16 YAML file"),
+            Field::text("default_light", "Light mode", lens!(default_light))
+                .describe("A theme's name, or the path of a base16 YAML file"),
+        ]
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1128,6 +1151,7 @@ mod tests {
         keys_resolve::<ControlCenterConfig>();
         keys_resolve::<DockConfig>();
         keys_resolve::<PanelsConfig>();
+        keys_resolve::<ThemeConfig>();
     }
 
     /// Every registered launcher module has a settings row.

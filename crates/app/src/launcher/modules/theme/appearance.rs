@@ -10,7 +10,7 @@ use ui::{
     Theme,
 };
 
-use super::apply_theme;
+use crate::config::theme::follow::apply_theme;
 use crate::launcher::action::{Action, ActionPanel, Outcome};
 use crate::launcher::content::{Accessory, Content, Detail, Item, List, Section};
 use crate::launcher::page::LauncherPage;

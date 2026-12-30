@@ -98,6 +98,33 @@ which overrides `pinned` here.
 - `"intelligent-hide"` (default): the dock hides when focus leaves its monitor and reappears at its edge.
 - `"dodge-windows"`: the dock hides only while a window on its monitor's current workspace covers it, and comes back when the pointer reaches its edge or nothing is in the way. On compositors without window geometry (Niri), any window on that workspace counts as covering it.
 
+## Light and dark themes
+
+Name a theme for each mode and the shell follows the desktop's light/dark
+preference, whoever changes it: the `ColorScheme` bar widget, another
+application or a script.
+
+```toml
+[theme]
+default_dark = "Nord"
+default_light = "~/themes/paper.yaml"
+```
+
+Each is a theme's name as the launcher's `~` list shows it, or the path (from
+`/` or `~/`) of a base16 YAML file, which also works before any theme has been
+downloaded. A default that cannot be found raises a notification and leaves the
+theme as it is.
+
+- With no preference set, the shell uses the dark theme.
+- With only one of the two set, both modes use it.
+- With neither set, the shell ignores the mode and uses the palette in
+  `theme.toml`.
+
+A theme picked in the launcher replaces the default of the current mode only.
+The pick goes to `state.toml`; "Use the default dark theme" (or light) at the
+end of the `~` list undoes it. Font size, corner radius, opacity and `[colors]`
+stay in `theme.toml` and apply in both modes.
+
 See the individual reference pages for details on each section:
 
 - [Bar](/gpui-shell/reference/bar/)

@@ -170,7 +170,7 @@ impl ThemeRepository {
         for entry in entries.flatten() {
             let path = entry.path();
             if path.extension().is_some_and(|e| e == "yaml") {
-                match parse_scheme_file(&path) {
+                match load_scheme_file(&path) {
                     Ok(scheme) => schemes.push(scheme),
                     Err(e) => {
                         warn!("Failed to parse theme {:?}: {}", path.file_name(), e);
@@ -327,7 +327,8 @@ fn base_cache_directory() -> PathBuf {
     base.join("gpuishell").join("themes")
 }
 
-fn parse_scheme_file(path: &std::path::Path) -> Result<Base16Scheme> {
+/// Read one Base16 YAML file.
+pub fn load_scheme_file(path: &std::path::Path) -> Result<Base16Scheme> {
     let content = fs::read_to_string(path)?;
     let yaml: Base16Yaml = serde_saphyr::from_str(&content)?;
 

@@ -77,6 +77,7 @@ async fn main() {
         ui::init(cx);
         windows::ShellWindows::init(cx);
         state::AppState::init(services, cx);
+        config::theme::follow::init(cx);
 
         // Register keybindings
         keybinds::register(cx);

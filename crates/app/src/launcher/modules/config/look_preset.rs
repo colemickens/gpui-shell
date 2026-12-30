@@ -16,7 +16,7 @@ use ui::{
 use super::schema::{ConfigPath, to_value};
 use crate::bar::config::BarConfig;
 use crate::bar::look::Look;
-use crate::launcher::modules::theme::apply_theme;
+use crate::config::theme::follow::apply_theme;
 
 /// Apply `look`: every `[bar]` key it owns as its own pending edit (unset
 /// ones removed, so defaults apply again), then the theme's radius scale.
