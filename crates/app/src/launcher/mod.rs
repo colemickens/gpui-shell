@@ -22,7 +22,7 @@ use gpui::{
 use ui::patterns::{LauncherFrame, footer_hints};
 use ui::{
     ActiveTheme, Color, Icon, IconSize, InputBuffer, Label, LabelCommon, Radius, ScrollStrategy,
-    Scrollbar, Spacing, TextSize, ThumbnailCache, VirtualList, VirtualListScrollHandle,
+    Scrollbar, Spacing, StyledExt, TextSize, ThumbnailCache, VirtualList, VirtualListScrollHandle,
     render_input_line,
 };
 
@@ -1208,6 +1208,7 @@ impl Render for Launcher {
                 }
             }))
             .size_full()
+            .theme_font(cx)
             .relative()
             .child(
                 LauncherFrame::new(render_input_line(&self.input, &self.placeholder(), cx))

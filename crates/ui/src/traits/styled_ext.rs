@@ -41,6 +41,15 @@ pub trait StyledExt: Styled + Sized {
         elevated(self, cx, ElevationIndex::ModalSurface)
     }
 
+    /// The theme's font family, if it sets one. For the root of whatever is
+    /// drawn on its own - a window, a tooltip; everything inside inherits it.
+    fn theme_font(self, cx: &App) -> Self {
+        match cx.theme().font_family.clone() {
+            Some(family) => self.font_family(family),
+            None => self,
+        }
+    }
+
     /// Theme border color.
     fn border_primary(self, cx: &App) -> Self {
         self.border_color(cx.theme().colors().border)

@@ -18,7 +18,7 @@ use gpui::{
     WindowBounds, WindowKind, WindowOptions, div, layer_shell::*, prelude::*, px,
 };
 use ui::patterns::OsdIndicator;
-use ui::{ActiveTheme, Enter, IconName, MotionExt, Spacing};
+use ui::{ActiveTheme, Enter, IconName, MotionExt, Spacing, StyledExt};
 
 use crate::config::Config;
 use crate::icons;
@@ -129,6 +129,7 @@ impl Render for OsdView {
         // the pill. The pill arrives from the edge it is anchored to.
         div()
             .size_full()
+            .theme_font(cx)
             .p(Spacing::Medium.pixels())
             .child(
                 OsdIndicator::new(icon, level)

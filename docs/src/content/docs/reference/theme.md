@@ -19,12 +19,13 @@ and a notification names the file. Hot reload picks up edits when
 | Key | Default | Description |
 |-----|---------|-------------|
 | `name` | `"Default Dark"` | Display name of the scheme. |
+| `font_family` | unset | Font for all text, by family name, such as `"Open Sans"`. See [Font](#font). |
 | `font_size` | `13.0` | Base font size in px; every text size is a ratio of it. |
 | `radius_scale` | `1.0` | Multiplier on every corner radius. `0.0` is square everywhere (pills, dots and switch knobs included), `1.0` the stock radii, larger is rounder, capped at `4.0`. |
 | `opacity` | `1.0` | Opacity of every shell surface - bar, panels, launcher, OSD, notification popups, dock - from `0.0` to `1.0`. Each surface can override it in `config.toml` (`[bar] opacity`, `[launcher] opacity`, `[panels] opacity`, `[osd] opacity`, `[notification] opacity`, `[dock] opacity`). Text, icons and cards inside a surface stay opaque. |
 
 Switching scheme (from the launcher, matugen or a wallpaper palette) keeps
-`font_size`, `radius_scale`, `opacity` and your `[colors]` overrides.
+`font_family`, `font_size`, `radius_scale`, `opacity` and your `[colors]` overrides.
 
 ## `[base16]`
 
@@ -90,6 +91,17 @@ opacity = 0.85       # slightly translucent surfaces
 [base16]
 # ... sixteen slots as above
 ```
+
+## Font
+
+`font_family` is a name `fc-list : family` prints. Unset, the shell uses IBM
+Plex Sans. If the font it wants is not installed, it takes the first common
+sans-serif it finds, at regular weight only.
+
+Headings and labels are set in medium and bold, so pick a family that installs
+those weights as separate files. A variable font, a single file that holds
+every weight, only ever shows its default weight. Noto Sans is often packaged
+that way.
 
 ## Text sizes
 

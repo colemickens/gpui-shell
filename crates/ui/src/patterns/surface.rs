@@ -2,7 +2,7 @@
 
 use gpui::{App, Pixels, Styled};
 
-use crate::{ActiveTheme, Radius, Spacing, nested_radius};
+use crate::{ActiveTheme, Radius, Spacing, StyledExt, nested_radius};
 
 /// The two surface levels the shell paints with.
 pub trait PanelSurface: Styled + Sized {
@@ -21,6 +21,7 @@ pub trait PanelSurface: Styled + Sized {
             .border_1()
             .border_color(colors.border)
             .rounded(surface_radius())
+            .theme_font(cx)
     }
 
     /// A card *inside* a panel - one slider, one expanded section - padded

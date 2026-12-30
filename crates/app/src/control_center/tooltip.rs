@@ -1,6 +1,6 @@
 use gpui::{AnyView, App, Render, SharedString, Window, div, prelude::*};
 
-use ui::{ActiveTheme, Radius, Spacing, TextSize};
+use ui::{ActiveTheme, Radius, Spacing, StyledExt, TextSize};
 
 pub fn control_center_tooltip(
     text: impl Into<SharedString>,
@@ -21,6 +21,7 @@ impl Render for ControlCenterTooltip {
         let theme = cx.theme();
 
         div()
+            .theme_font(cx)
             .px(Spacing::Medium.pixels())
             .py(Spacing::XSmall.pixels())
             .bg(theme.colors.elevated_surface_background)
