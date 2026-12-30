@@ -55,7 +55,7 @@ directory = "~/Pictures/Wallpapers"
 
 ### Services Module
 
-View the health status of all system services (Audio, Network, Bluetooth, UPower, MPRIS, Notifications, Tray, Sysinfo, Privacy, Wallpaper, and Brightness).
+View the health status of all system services (Audio, Network, Bluetooth, UPower, MPRIS, Notifications, Tray, Sysinfo, Privacy, Wallpaper, Brightness, and ColorScheme).
 
 **Invoke with:** `;s`
 

@@ -106,6 +106,7 @@ pub(crate) struct Services {
     pub bluetooth: services::BluetoothSubscriber,
     pub brightness: services::BrightnessSubscriber,
     pub clipboard: services::ClipboardSubscriber,
+    pub color_scheme: services::ColorSchemeSubscriber,
     pub compositor: services::CompositorSubscriber,
     pub mpris: services::MprisSubscriber,
     pub network: services::NetworkSubscriber,
@@ -122,7 +123,7 @@ impl Services {
     ///
     /// NOTE: keep in sync with the struct above - a new field is not added
     /// here automatically.
-    pub(crate) fn managed(&self) -> [&dyn ManagedService; 13] {
+    pub(crate) fn managed(&self) -> [&dyn ManagedService; 14] {
         [
             &self.audio,
             &self.network,
@@ -136,6 +137,7 @@ impl Services {
             &self.wallpaper,
             &self.brightness,
             &self.clipboard,
+            &self.color_scheme,
             &self.compositor,
         ]
     }
@@ -154,6 +156,7 @@ pub(crate) async fn init_services() -> anyhow::Result<Services> {
         bluetooth: services::BluetoothSubscriber::new(),
         brightness: services::BrightnessSubscriber::new(),
         clipboard: services::ClipboardSubscriber::new(),
+        color_scheme: services::ColorSchemeSubscriber::new(),
         compositor,
         mpris: services::MprisSubscriber::new(),
         network: services::NetworkSubscriber::new(),
@@ -238,7 +241,7 @@ impl AppState {
     }
 
     /// Every service, for the launcher's services view.
-    pub fn managed_services(cx: &App) -> [&dyn ManagedService; 13] {
+    pub fn managed_services(cx: &App) -> [&dyn ManagedService; 14] {
         Self::services(cx).managed()
     }
 
@@ -282,6 +285,13 @@ impl AppState {
     #[inline(always)]
     pub fn clipboard(cx: &App) -> &services::ClipboardSubscriber {
         let service = &Self::services(cx).clipboard;
+        service.ensure_started();
+        service
+    }
+
+    #[inline(always)]
+    pub fn color_scheme(cx: &App) -> &services::ColorSchemeSubscriber {
+        let service = &Self::services(cx).color_scheme;
         service.ensure_started();
         service
     }

@@ -112,7 +112,7 @@
   <rect class="sys" x="24" y="388" width="220" height="80" rx="8"/>
   <text class="t" x="40" y="412">Desktop &amp; tools</text>
   <text class="s" x="40" y="434">*.desktop · icons · awww</text>
-  <text class="s" x="40" y="452">wl-paste · wl-copy</text>
+  <text class="s" x="40" y="452">wl-paste · wl-copy · dconf</text>
 
   <rect class="sys" x="24" y="484" width="220" height="96" rx="8"/>
   <text class="t" x="40" y="508">~/.config/gpuishell/</text>
@@ -155,9 +155,9 @@
   <text class="s" x="300" y="356">sysinfo polls /proc</text>
 
   <rect class="svc" x="284" y="388" width="320" height="80" rx="8"/>
-  <text class="t" x="300" y="412">applications · wallpaper · clipboard</text>
+  <text class="t" x="300" y="412">apps · wallpaper · clipboard · color_scheme</text>
   <text class="s" x="300" y="434">desktop entries · awww</text>
-  <text class="s" x="300" y="452">clipboard: wl-paste --watch</text>
+  <text class="s" x="300" y="452">wl-paste --watch · dconf</text>
 
   <!-- services → app -->
   <path class="edge" d="M620 148H676" marker-end="url(#arrow)"/>

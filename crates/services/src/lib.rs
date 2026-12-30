@@ -9,6 +9,7 @@ pub mod bluetooth;
 pub mod brightness;
 pub mod bus;
 pub mod clipboard;
+pub mod color_scheme;
 pub mod compositor;
 pub mod core;
 pub mod jobs;
@@ -35,6 +36,7 @@ pub use bluetooth::{
 };
 pub use brightness::{BrightnessCommand, BrightnessData, BrightnessSubscriber};
 pub use clipboard::{ClipContent, ClipEntry, ClipboardCommand, ClipboardData, ClipboardSubscriber};
+pub use color_scheme::{ColorScheme, ColorSchemeCommand, ColorSchemeSubscriber};
 pub use compositor::{
     ActiveWindow, CompositorBackend, CompositorCommand, CompositorState, CompositorSubscriber,
     Monitor, Window, WindowGeometry, Workspace,
