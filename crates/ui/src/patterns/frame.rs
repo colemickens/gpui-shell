@@ -151,9 +151,9 @@ impl RenderOnce for ScreenFrame {
 
                 // Even-odd: the hole and each cut-out, none overlapping,
                 // are taken out of the whole screen.
-                let mut fill = PathBuilder::fill().with_style(PathStyle::Fill(
-                    FillOptions::default().with_fill_rule(FillRule::EvenOdd),
-                ));
+                let mut fill = PathBuilder::fill().with_style(PathStyle::Fill(FillOptions {
+                    fill_rule: FillRule::EvenOdd,
+                }));
                 rounded_rect(&mut fill, bounds, px(0.));
                 rounded_rect(&mut fill, hole, self.radius);
                 for cutout in &self.cutouts {

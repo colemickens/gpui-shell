@@ -14,8 +14,9 @@ use futures::StreamExt;
 use futures_signals::map_ref;
 use futures_signals::signal::SignalExt;
 use gpui::{
-    App, Bounds, Context, DisplayId, Edges, Pixels, Size, Window, WindowBackgroundAppearance,
-    WindowBounds, WindowKind, WindowOptions, div, layer_shell::*, point, prelude::*, px,
+    App, AsyncApp, Bounds, Context, DisplayId, Edges, Pixels, Size, Window,
+    WindowBackgroundAppearance, WindowBounds, WindowKind, WindowOptions, div, layer_shell::*,
+    point, prelude::*, px,
 };
 use serde::{Deserialize, Serialize};
 use ui::patterns::ScreenFrame;
@@ -293,10 +294,10 @@ fn layer_window(
     }
 }
 
-fn open_frame(display_id: Option<DisplayId>, cx: &mut App) -> bool {
+async fn open_frame(display_id: Option<DisplayId>, cx: &mut AsyncApp) {
     let options = layer_window(
         display_id,
-        display_extent(display_id, cx),
+        cx.update(|cx| display_extent(display_id, cx)),
         "gpuishell-frame",
         LayerShellOptions {
             namespace: "frame".to_string(),
@@ -307,25 +308,22 @@ fn open_frame(display_id: Option<DisplayId>, cx: &mut App) -> bool {
             ..Default::default()
         },
     );
-    match cx.open_window(options, move |window, cx| {
+    let window = cx.open_window(options, move |window, cx| {
         record_window_display(window.window_handle(), display_id, cx);
         cx.new(Frame::new)
-    }) {
-        Ok(_) => true,
-        Err(err) => {
-            tracing::warn!("Failed to open frame window: {err}");
-            false
-        }
+    });
+    if let Err(err) = window.await {
+        tracing::warn!("Failed to open frame window: {err}");
     }
 }
 
-fn open_strip(
+async fn open_strip(
     display_id: Option<DisplayId>,
     edge: BarPosition,
     thickness: f32,
-    cx: &mut App,
-) -> bool {
-    let extent = display_extent(display_id, cx);
+    cx: &mut AsyncApp,
+) {
+    let extent = cx.update(|cx| display_extent(display_id, cx));
     let (size, anchor) = match edge {
         BarPosition::Left => (
             Size::new(px(thickness), extent.height),
@@ -359,28 +357,26 @@ fn open_strip(
             ..Default::default()
         },
     );
-    match cx.open_window(options, |_, cx| {
+    let window = cx.open_window(options, |_, cx| {
         cx.new(|_| FrameExclusion {
             input_cleared: false,
         })
-    }) {
-        Ok(_) => true,
-        Err(err) => {
-            tracing::warn!("Failed to open frame exclusion strip: {err}");
-            false
-        }
+    });
+    if let Err(err) = window.await {
+        tracing::warn!("Failed to open frame exclusion strip: {err}");
     }
 }
 
-fn open_all(layout: &Layout, cx: &mut App) {
+async fn open_all(layout: &Layout, cx: &mut AsyncApp) {
     if !layout.enabled {
         return;
     }
-    let displays: Vec<_> = cx
-        .displays()
-        .iter()
-        .map(|display| Some(display.id()))
-        .collect();
+    let displays: Vec<_> = cx.update(|cx| {
+        cx.displays()
+            .iter()
+            .map(|display| Some(display.id()))
+            .collect()
+    });
     let displays = if displays.is_empty() {
         vec![None]
     } else {
@@ -388,27 +384,31 @@ fn open_all(layout: &Layout, cx: &mut App) {
     };
 
     for display_id in displays {
-        open_frame(display_id, cx);
+        open_frame(display_id, cx).await;
         for (edge, thickness) in &layout.strips {
-            open_strip(display_id, *edge, *thickness, cx);
+            open_strip(display_id, *edge, *thickness, cx).await;
         }
     }
 }
 
 /// Close and reopen the frame windows. The bar reopens itself and the dock
 /// right after, see [`crate::bar::reload`], so they stay inside the bands.
-pub fn reopen(cx: &mut App) {
-    let old_windows: Vec<_> = cx
-        .windows()
-        .into_iter()
-        .filter(|handle| {
-            handle.downcast::<Frame>().is_some() || handle.downcast::<FrameExclusion>().is_some()
-        })
-        .collect();
-    for handle in old_windows {
-        let _ = handle.update(cx, |_, window, _| window.remove_window());
-    }
-    open_all(&Layout::new(cx.config()), cx);
+pub async fn reopen(cx: &mut AsyncApp) {
+    let layout = cx.update(|cx| {
+        let old_windows: Vec<_> = cx
+            .windows()
+            .into_iter()
+            .filter(|handle| {
+                handle.downcast::<Frame>().is_some()
+                    || handle.downcast::<FrameExclusion>().is_some()
+            })
+            .collect();
+        for handle in old_windows {
+            let _ = handle.update(cx, |_, window, _| window.remove_window());
+        }
+        Layout::new(cx.config())
+    });
+    open_all(&layout, cx).await;
 }
 
 pub fn init(cx: &mut App) {
@@ -430,7 +430,7 @@ pub fn init(cx: &mut App) {
             let next = cx.update(|cx| Layout::new(cx.config()));
             if next != current {
                 current = next;
-                cx.update(crate::bar::reload);
+                crate::bar::reload(cx).await;
             }
         }
     })

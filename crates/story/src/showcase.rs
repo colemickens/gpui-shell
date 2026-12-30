@@ -1539,7 +1539,7 @@ fn main() {
             ui::init(cx);
 
             let bounds = Bounds::centered(None, size(px(1440.0), px(960.0)), cx);
-            cx.open_window(
+            let window = cx.open_window(
                 WindowOptions {
                     window_bounds: Some(WindowBounds::Windowed(bounds)),
                     ..Default::default()
@@ -1548,8 +1548,9 @@ fn main() {
                     window.set_rem_size(cx.theme().font_size);
                     cx.new(Showcase::new)
                 },
-            )
-            .unwrap();
+            );
+            cx.spawn(async move |_| window.await.expect("Failed to open the window"))
+                .detach();
 
             cx.activate(true);
         });

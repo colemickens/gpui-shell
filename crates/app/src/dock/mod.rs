@@ -9,7 +9,7 @@ mod visibility;
 mod window;
 
 pub use config::{DockConfig, DockHoverEffect, DockMonitors, DockStyle, DockVisibility};
-pub use window::{init, reload};
+pub use window::{init, reopen};
 
 use gpui::{
     AnimationExt, AnimationPhase, AnyElement, App, Context, DisplayId, ElementId,

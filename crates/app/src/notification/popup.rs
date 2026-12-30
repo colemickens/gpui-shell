@@ -8,9 +8,9 @@ use chrono::Utc;
 use futures_signals::signal::SignalExt;
 use futures_util::StreamExt;
 use gpui::{
-    AnyElement, AnyWindowHandle, App, Bounds, Context, DisplayId, Entity, MouseButton, Point,
-    Render, Size, Window, WindowBackgroundAppearance, WindowBounds, WindowKind, WindowOptions, div,
-    layer_shell::*, point, prelude::*, px, relative, size,
+    AnyElement, App, Bounds, Context, DisplayId, Entity, MouseButton, Point, Render, Size, Window,
+    WindowBackgroundAppearance, WindowBounds, WindowKind, WindowOptions, div, layer_shell::*,
+    point, prelude::*, px, relative, size,
 };
 use services::{Notification, NotificationCommand, NotificationSubscriber};
 use ui::patterns::{PanelSurface, surface_radius};
@@ -18,7 +18,7 @@ use ui::{ActiveTheme, Spacing};
 
 use crate::config::ActiveConfig;
 use crate::state::AppState;
-use crate::windows::{ShellWindows, WindowFit};
+use crate::windows::{ShellWindow, ShellWindows, WindowFit};
 
 use super::card::{activate_notification, is_critical, notification_card_body};
 use super::config::{NotificationConfig, NotificationPopupPosition};
@@ -30,7 +30,7 @@ const PEEK_INSET: f32 = 10.0;
 const EXPIRY_LINE_HEIGHT: f32 = 2.0;
 
 pub(crate) struct PopupWindowState {
-    handle: AnyWindowHandle,
+    window: ShellWindow,
     view: Entity<NotificationPopupStack>,
 }
 
@@ -342,9 +342,7 @@ fn popup_targets(cx: &App) -> Vec<Option<DisplayId>> {
 
 fn close_popups(subscriber: &NotificationSubscriber, cx: &mut App) {
     for (_, state) in ShellWindows::take_popups(cx) {
-        let _ = cx.update_window(state.handle, |_, window, _cx| {
-            window.remove_window();
-        });
+        state.window.close(cx);
     }
     // A window closed under the pointer never saw it leave.
     subscriber.dispatch(NotificationCommand::HoldPopups(false));
@@ -361,29 +359,19 @@ fn sync_popup(subscriber: &NotificationSubscriber, cx: &mut App) {
     let targets = popup_targets(cx);
     let mut popups = ShellWindows::take_popups(cx);
 
-    popups.retain(|display_id, state| {
-        if targets.contains(display_id) {
-            true
-        } else {
-            let _ = cx.update_window(state.handle, |_, window, _cx| {
-                window.remove_window();
-            });
-            false
-        }
-    });
+    for (_, state) in popups.extract_if(|display_id, _| !targets.contains(display_id)) {
+        state.window.close(cx);
+    }
 
     for display_id in targets {
         if let Some(existing) = popups.get(&display_id) {
             let view = existing.view.clone();
-            let handle = existing.handle;
-            let updated = cx
-                .update_window(handle, |_, _window, cx| {
-                    view.update(cx, |popup, cx| {
-                        popup.notifications = notifications.clone();
-                        cx.notify();
-                    });
-                })
-                .is_ok();
+            let updated = existing.window.update(cx, |cx| {
+                view.update(cx, |popup, cx| {
+                    popup.notifications = notifications.clone();
+                    cx.notify();
+                });
+            });
             if updated {
                 continue;
             }
@@ -392,20 +380,17 @@ fn sync_popup(subscriber: &NotificationSubscriber, cx: &mut App) {
         popups.remove(&display_id);
         let sub = subscriber.clone();
         let notifications = notifications.clone();
-        if let Ok(handle) = cx
-            .open_window(popup_window_options(&config, display_id), move |_, cx| {
-                cx.new(|_| NotificationPopupStack::new(sub, notifications))
-            })
-        {
-            let view = handle.update(cx, |_, _, cx| cx.entity().clone()).unwrap();
-            popups.insert(
-                display_id,
-                PopupWindowState {
-                    handle: handle.into(),
-                    view,
-                },
-            );
-        }
+        let view = cx.new(|_| NotificationPopupStack::new(sub, notifications));
+        let window = ShellWindow::open(
+            cx,
+            popup_window_options(&config, display_id),
+            {
+                let view = view.clone();
+                move |_, _| view
+            },
+            move |cx| ShellWindows::forget_popup(cx, display_id),
+        );
+        popups.insert(display_id, PopupWindowState { window, view });
     }
     ShellWindows::set_popups(cx, popups);
 }

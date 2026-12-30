@@ -122,7 +122,7 @@ Commands use `CompositorCommand` enum with backend-specific implementations.
 
 ## Tech Stack
 
-- **gpui** — UI framework (from zed-industries/zed, wayland feature)
+- **gpui** — UI framework (zed-industries/gpui, from crates.io, wayland feature)
 - **zbus** — D-Bus communication
 - **futures-signals** — Reactive state primitives
 - **tokio** — Async runtime

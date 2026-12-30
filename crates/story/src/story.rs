@@ -716,7 +716,7 @@ fn main() {
             apply_env(cx);
 
             let bounds = Bounds::centered(None, window_size(), cx);
-            cx.open_window(
+            let window = cx.open_window(
                 WindowOptions {
                     window_bounds: Some(WindowBounds::Windowed(bounds)),
                     app_id: Some("story".into()),
@@ -726,8 +726,9 @@ fn main() {
                     window.set_rem_size(cx.theme().font_size);
                     cx.new(|cx| Gallery::new(window, cx))
                 },
-            )
-            .unwrap();
+            );
+            cx.spawn(async move |_| window.await.expect("Failed to open the window"))
+                .detach();
 
             cx.activate(true);
         });

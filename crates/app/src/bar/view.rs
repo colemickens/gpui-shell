@@ -5,8 +5,9 @@
 use futures::StreamExt;
 use futures_signals::signal::SignalExt;
 use gpui::{
-    AnyElement, App, Bounds, Context, DisplayId, Size, Window, WindowBackgroundAppearance,
-    WindowBounds, WindowKind, WindowOptions, layer_shell::*, point, prelude::*, px,
+    AnyElement, App, AsyncApp, Bounds, Context, DisplayId, Size, Window,
+    WindowBackgroundAppearance, WindowBounds, WindowKind, WindowOptions, layer_shell::*, point,
+    prelude::*, px,
 };
 use ui::ActiveTheme;
 use ui::patterns::{BarSegment, BarShape, BarSurface};
@@ -234,27 +235,30 @@ pub fn init(cx: &mut App) {
 
         // Frame strips first, so a floating bar sits inside the frame; the
         // dock last, so it sits beside the bar. See `reload`.
-        cx.update(|cx| {
-            crate::frame::reopen(cx);
-            open_all_bar_windows(cx);
-            crate::dock::reload(cx);
-        });
+        {
+            let _reopening = REOPENING.lock().await;
+            crate::frame::reopen(cx).await;
+            open_all_bar_windows(cx).await;
+            crate::dock::reopen(cx).await;
+        }
 
         let mut layout = layout.skip(1);
         while layout.next().await.is_some() {
             tracing::info!("Bar layout changed; reopening bar windows");
-            cx.update(reload);
+            reload(cx).await;
         }
     })
     .detach();
 }
 
 /// Open the bar with custom configuration.
-pub fn open_with_config(display_id: Option<DisplayId>, cx: &mut App) -> bool {
-    match cx.open_window(window_options(display_id, cx), move |window, cx| {
+async fn open_with_config(display_id: Option<DisplayId>, cx: &mut AsyncApp) -> bool {
+    let options = cx.update(|cx| window_options(display_id, cx));
+    let window = cx.open_window(options, move |window, cx| {
         crate::state::record_window_display(window.window_handle(), display_id, cx);
         cx.new(Bar::new)
-    }) {
+    });
+    match window.await {
         Ok(_) => true,
         Err(err) => {
             tracing::warn!("Failed to open bar window: {}", err);
@@ -263,19 +267,19 @@ pub fn open_with_config(display_id: Option<DisplayId>, cx: &mut App) -> bool {
     }
 }
 
-fn open_all_bar_windows(cx: &mut App) -> usize {
+async fn open_all_bar_windows(cx: &mut AsyncApp) -> usize {
     let mut opened = 0usize;
-    let displays = cx.displays();
+    let displays = cx.update(|cx| cx.displays());
     if displays.is_empty() {
         tracing::info!("No displays found, opening bar on default display");
-        if open_with_config(None, cx) {
+        if open_with_config(None, cx).await {
             opened += 1;
         }
     } else {
         tracing::info!("Opening bar on {} displays", displays.len());
         for d in displays {
             tracing::info!("Opening bar on display {:?}", d.id());
-            if open_with_config(Some(d.id()), cx) {
+            if open_with_config(Some(d.id()), cx).await {
                 opened += 1;
             }
         }
@@ -283,20 +287,26 @@ fn open_all_bar_windows(cx: &mut App) -> usize {
     opened
 }
 
+/// Held while the edge windows reopen. Each open is awaited, and a second run
+/// starting in between would mix up their order and close the first's windows.
+pub(crate) static REOPENING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 /// Rebuild all bar windows using the latest config.
 /// Reopen the shell's edge windows in layout order. Compositors hand out
 /// exclusive zones in creation order (niri) or by layer (Hyprland), so the
 /// frame's strips go first, then the bar, then the dock: each is laid out
 /// inside what came before it.
-pub fn reload(cx: &mut App) {
-    let old_windows: Vec<_> = cx
-        .windows()
-        .into_iter()
-        .filter(|h| h.downcast::<Bar>().is_some())
-        .collect();
+pub async fn reload(cx: &mut AsyncApp) {
+    let _reopening = REOPENING.lock().await;
+    let old_windows: Vec<_> = cx.update(|cx| {
+        cx.windows()
+            .into_iter()
+            .filter(|h| h.downcast::<Bar>().is_some())
+            .collect()
+    });
 
-    crate::frame::reopen(cx);
-    let opened = open_all_bar_windows(cx);
+    crate::frame::reopen(cx).await;
+    let opened = open_all_bar_windows(cx).await;
     if opened == 0 {
         tracing::warn!("Bar reload skipped closing old windows because no new bar window opened");
         return;
@@ -305,5 +315,5 @@ pub fn reload(cx: &mut App) {
     for handle in old_windows {
         let _ = handle.update(cx, |_, window, _| window.remove_window());
     }
-    crate::dock::reload(cx);
+    crate::dock::reopen(cx).await;
 }
