@@ -3,7 +3,7 @@
 //! Provides compact modules for WiFi, Bluetooth, VPN, Microphone, and Camera
 //! status.
 
-use gpui::{App, Hsla, MouseButton, div, prelude::*, px};
+use gpui::{App, FontWeight, Hsla, MouseButton, div, prelude::*, px};
 use services::{AudioCommand, BluetoothCommand, BluetoothState, NetworkCommand};
 use ui::patterns::surface_radius;
 use ui::{ActiveTheme, Color, Fade, Icon, IconName, IconSize, Opacity, Spacing, TextSize};
@@ -251,13 +251,14 @@ fn render_expandable_module(
                         .gap(Spacing::XXSmall.pixels())
                         .child(
                             div()
-                                .text_size(TextSize::XSmall.rems())
+                                .text_size(TextSize::Small.rems())
                                 .text_color(ink.text)
+                                .font_weight(FontWeight::BOLD)
                                 .child(label),
                         )
                         .child(
                             div()
-                                .text_size(TextSize::XSmall.rems())
+                                .text_size(TextSize::Small.rems())
                                 .text_color(ink.muted)
                                 .child(status),
                         ),
@@ -332,13 +333,14 @@ fn render_simple_module(
                 .gap(Spacing::XXSmall.pixels())
                 .child(
                     div()
-                        .text_size(TextSize::XSmall.rems())
+                        .text_size(TextSize::Small.rems())
                         .text_color(ink.text)
+                        .font_weight(FontWeight::BOLD)
                         .child(label),
                 )
                 .child(
                     div()
-                        .text_size(TextSize::XSmall.rems())
+                        .text_size(TextSize::Small.rems())
                         .text_color(ink.muted)
                         .child(status),
                 ),
@@ -426,13 +428,14 @@ fn render_status_module(
                 .gap(px(2.))
                 .child(
                     div()
-                        .text_size(TextSize::XSmall.rems())
+                        .text_size(TextSize::Small.rems())
                         .text_color(text_primary)
+                        .font_weight(FontWeight::BOLD)
                         .child(label),
                 )
                 .child(
                     div()
-                        .text_size(TextSize::XSmall.rems())
+                        .text_size(TextSize::Small.rems())
                         .text_color(text_muted)
                         .child(status),
                 ),

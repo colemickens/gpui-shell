@@ -172,12 +172,12 @@ impl DockContextMenu {
                     .child(
                         Label::new(item.name.clone())
                             .size(TextSize::Small)
-                            .weight(gpui::FontWeight::SEMIBOLD)
+                            .weight(gpui::FontWeight::BOLD)
                             .truncate(),
                     )
                     .child(
                         Label::new(subtitle)
-                            .size(TextSize::XSmall)
+                            .size(TextSize::Small)
                             .color(Color::Muted),
                     ),
             )

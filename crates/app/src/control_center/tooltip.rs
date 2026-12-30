@@ -26,7 +26,7 @@ impl Render for ControlCenterTooltip {
             .bg(theme.colors.elevated_surface_background)
             .rounded(Radius::Small.pixels())
             .shadow_md()
-            .text_size(TextSize::XSmall.rems())
+            .text_size(TextSize::Small.rems())
             .text_color(theme.colors.text)
             .child(self.text.clone())
     }

@@ -89,7 +89,7 @@ fn render_action_button(
         )
         .child(
             div()
-                .text_size(TextSize::XSmall.rems())
+                .text_size(TextSize::Small.rems())
                 .text_color(fg_color)
                 .child(label),
         )

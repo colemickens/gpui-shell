@@ -139,7 +139,7 @@ fn render_device_item(
                     .flex()
                     .items_center()
                     .gap(Spacing::XSmall.pixels())
-                    .text_size(TextSize::XSmall.rems())
+                    .text_size(TextSize::Small.rems())
                     .text_color(text_muted)
                     .child(label)
                     .child(Spinner::new().size(IconSize::XSmall)),
@@ -217,7 +217,7 @@ fn render_battery_indicator(index: usize, level: u8, cx: &App) -> impl IntoEleme
         )
         .child(
             div()
-                .text_size(TextSize::XSmall.rems())
+                .text_size(TextSize::Small.rems())
                 .text_color(color)
                 .child(format!("{}%", level)),
         )

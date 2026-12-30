@@ -239,7 +239,7 @@ impl Render for WifiSection {
                     .when_some(connected_name.clone(), |el, name| {
                         el.child(
                             div()
-                                .text_size(TextSize::XSmall.rems())
+                                .text_size(TextSize::Small.rems())
                                 .text_color(cx.theme().colors.text)
                                 .child(format!("- {}", name)),
                         )
@@ -335,7 +335,7 @@ impl WifiSection {
                         .flex()
                         .items_center()
                         .gap(Spacing::XSmall.pixels())
-                        .text_size(TextSize::XSmall.rems())
+                        .text_size(TextSize::Small.rems())
                         .text_color(text_muted)
                         .child("Connecting...")
                         .child(Spinner::new().size(IconSize::XSmall)),
@@ -476,12 +476,12 @@ impl WifiSection {
                                 div()
                                     .text_size(TextSize::Small.rems())
                                     .text_color(text_primary)
-                                    .font_weight(gpui::FontWeight::MEDIUM)
+                                    .font_weight(gpui::FontWeight::BOLD)
                                     .child(prompt.ssid.clone()),
                             )
                             .child(
                                 div()
-                                    .text_size(TextSize::XSmall.rems())
+                                    .text_size(TextSize::Small.rems())
                                     .text_color(text_muted)
                                     .child(subtitle),
                             ),
@@ -546,7 +546,7 @@ impl WifiSection {
                         .child(
                             div()
                                 .flex_1()
-                                .text_size(TextSize::XSmall.rems())
+                                .text_size(TextSize::Small.rems())
                                 .text_color(status_error)
                                 .child(err),
                         ),
@@ -589,7 +589,7 @@ impl WifiSection {
             .child(
                 div()
                     .text_center()
-                    .text_size(TextSize::XSmall.rems())
+                    .text_size(TextSize::Small.rems())
                     .text_color(text_muted)
                     .child("Enter to connect · Esc to cancel"),
             )
@@ -615,7 +615,7 @@ fn is_connecting(data: &NetworkData, ssid: &str) -> bool {
 fn render_error(message: String, cx: &App) -> impl IntoElement {
     div()
         .px(Spacing::Medium.pixels())
-        .text_size(TextSize::XSmall.rems())
+        .text_size(TextSize::Small.rems())
         .text_color(cx.theme().colors.status.error)
         .child(message)
 }
