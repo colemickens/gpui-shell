@@ -17,6 +17,7 @@
   rustToolchain,
   matugen,
   wl-clipboard,
+  dconf,
   cargo-flamegraph,
   perf,
   heaptrack,
@@ -43,6 +44,7 @@ mkShell rec {
     rustToolchain
     matugen
     wl-clipboard
+    dconf
 
     # Prompts in scripts/ (flamegraph.sh, heaptrack.sh, release.sh).
     gum

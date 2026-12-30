@@ -4,6 +4,7 @@
 mod active_window;
 mod battery;
 mod clock;
+mod color_scheme;
 pub(crate) mod ctx;
 mod keyboard_layout;
 mod launcher_btn;
@@ -32,7 +33,7 @@ pub use workspaces::WorkspacesConfig;
 use gpui::App;
 
 /// Every widget the config can name, in the order the editor lists them.
-pub static REGISTRY: [BarWidgetDescriptor; 11] = [
+pub static REGISTRY: [BarWidgetDescriptor; 12] = [
     launcher_btn::descriptor(),
     workspaces::descriptor(),
     sysinfo::descriptor(),
@@ -43,6 +44,7 @@ pub static REGISTRY: [BarWidgetDescriptor; 11] = [
     crate::notification::widget::descriptor(),
     tray::descriptor(),
     keyboard_layout::descriptor(),
+    color_scheme::descriptor(),
     settings::descriptor(),
 ];
 
@@ -85,6 +87,7 @@ mod tests {
             ("Notification", "Notifications"),
             ("Info", "Settings"),
             ("ControlCenter", "Settings"),
+            ("DarkMode", "ColorScheme"),
         ] {
             assert_eq!(find(alias).map(|w| w.meta.name), Some(name), "{alias}");
         }

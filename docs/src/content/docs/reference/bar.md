@@ -41,6 +41,7 @@ end = ["Mpris", "Systray", "KeyboardLayout", "Settings"]
 | `KeyboardLayout` |                         |
 | `Settings`       | `Info`, `ControlCenter` |
 | `Battery`        |                         |
+| `ColorScheme`    | `DarkMode`              |
 
 Unknown names are ignored and logged as warnings.
 
@@ -102,6 +103,17 @@ Each module can be configured in the `[bar.modules.<module_name>]` section.
 | Option     | Type   | Default | Description              |
 | ---------- | ------ | ------- | ------------------------ |
 | `show_flag`| `bool` | `false` | Display flag emoji for language. |
+
+### Color Scheme Module
+
+Shows whether applications are asked to be light or dark; a click switches it.
+It has no options and is not in the default layout.
+
+It reads and writes the dconf key `/org/gnome/desktop/interface/color-scheme`,
+so it needs `dconf`. GTK 4 apps read the key directly; most others (browsers,
+Electron, Qt) get it from the settings portal, which needs a backend that
+serves it, such as `xdg-desktop-portal-gtk`. The shell's own theme does not
+change with it.
 
 ### Launcher Button Module
 

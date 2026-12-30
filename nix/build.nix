@@ -8,6 +8,7 @@
   makeWrapper,
   matugen,
   wl-clipboard,
+  dconf,
 
   freetype,
   fontconfig,
@@ -149,13 +150,13 @@ craneLib.buildPackage (
   lib.recursiveUpdate commonArgs {
     inherit cargoArtifacts;
 
-    # Wallpaper theming shells out to matugen and clipboard history to
-    # wl-clipboard; the installed shell runs outside the dev shell, so put
+    # Wallpaper theming shells out to matugen, clipboard history to
+    # wl-clipboard and the light/dark switch to dconf; the installed shell runs outside the dev shell, so put
     # them on PATH. Not in commonArgs: the deps-only build has no binary to
     # wrap.
     postInstall = ''
       wrapProgram $out/bin/${pname} \
-        --prefix PATH : ${lib.makeBinPath [ matugen wl-clipboard ]}
+        --prefix PATH : ${lib.makeBinPath [ matugen wl-clipboard dconf ]}
     '';
 
     meta = {

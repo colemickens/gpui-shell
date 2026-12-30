@@ -422,6 +422,7 @@ fn icon_for(name: &str) -> IconName {
         "Privacy" => IconName::Eye,
         "Wallpaper" => IconName::Image,
         "Brightness" => IconName::Sun,
+        "ColorScheme" => IconName::Moon,
         "Compositor" => IconName::Layout,
         _ => SERVICES_ICON,
     }
