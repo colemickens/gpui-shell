@@ -10,7 +10,6 @@ path = "src/main.rs"
 [dependencies]
 gpui.workspace = true
 gpui_platform.workspace = true
-reqwest_client.workspace = true
 ui.workspace = true
 assets.workspace = true
 services.workspace = true
@@ -30,3 +29,4 @@ toml_edit = { version = "0.25", features = ["serde"] }
 image.workspace = true
 uuid.workspace = true
 nucleo-matcher = "0.3"
+reqwest = { version = "0.13", default-features = false, features = ["http2", "rustls", "stream"] }

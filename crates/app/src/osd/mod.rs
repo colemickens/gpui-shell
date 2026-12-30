@@ -14,9 +14,8 @@ use std::time::Duration;
 
 use futures_signals::signal::SignalExt;
 use gpui::{
-    AnyWindowHandle, App, Bounds, Context, Entity, Point, Render, Size, Window,
-    WindowBackgroundAppearance, WindowBounds, WindowKind, WindowOptions, div, layer_shell::*,
-    prelude::*, px,
+    App, Bounds, Context, Entity, Point, Render, Size, Window, WindowBackgroundAppearance,
+    WindowBounds, WindowKind, WindowOptions, div, layer_shell::*, prelude::*, px,
 };
 use ui::patterns::OsdIndicator;
 use ui::{ActiveTheme, Enter, IconName, MotionExt, Spacing};
@@ -24,6 +23,7 @@ use ui::{ActiveTheme, Enter, IconName, MotionExt, Spacing};
 use crate::config::Config;
 use crate::icons;
 use crate::state::AppState;
+use crate::windows::{ShellWindow, ShellWindows};
 
 const OSD_LONG: f32 = 280.0;
 const OSD_SHORT: f32 = 56.0;
@@ -142,9 +142,8 @@ impl Render for OsdView {
     }
 }
 
-#[derive(Clone)]
 pub(crate) struct OsdWindowState {
-    handle: AnyWindowHandle,
+    window: ShellWindow,
     view: Entity<OsdView>,
 }
 
@@ -179,19 +178,16 @@ fn show_osd(kind: OsdKind, cx: &mut App) {
     let position = Config::global(cx).osd.position;
 
     // If OSD window already exists, update it
-    if let Some(state) = crate::windows::ShellWindows::osd(cx) {
-        let view = state.view.clone();
-        let handle = state.handle;
-        let ok = cx
-            .update_window(handle, |_, _, cx| {
-                view.update(cx, |osd, cx| {
-                    osd.kind = kind;
-                    cx.notify();
-                });
-            })
-            .is_ok();
+    if let Some(state) = ShellWindows::take_osd(cx) {
+        let updated = state.window.update(cx, |cx| {
+            state.view.update(cx, |osd, cx| {
+                osd.kind = kind;
+                cx.notify();
+            });
+        });
 
-        if ok {
+        if updated {
+            ShellWindows::set_osd(cx, Some(state));
             schedule_dismiss(cx);
             return;
         }
@@ -199,30 +195,24 @@ fn show_osd(kind: OsdKind, cx: &mut App) {
     }
 
     // Create new OSD window
-    let result = cx.open_window(window_options(position), move |_, cx| {
-        cx.new(|_| OsdView::new(kind, position))
-    });
-
-    if let Ok(handle) = result {
-        let view = handle.update(cx, |_, _, cx| cx.entity().clone()).unwrap();
-        crate::windows::ShellWindows::set_osd(
-            cx,
-            Some(OsdWindowState {
-                handle: handle.into(),
-                view,
-            }),
-        );
-        schedule_dismiss(cx);
-    }
+    let view = cx.new(|_| OsdView::new(kind, position));
+    let window = ShellWindow::open(
+        cx,
+        window_options(position),
+        {
+            let view = view.clone();
+            move |_, _| view
+        },
+        |cx| ShellWindows::set_osd(cx, None),
+    );
+    ShellWindows::set_osd(cx, Some(OsdWindowState { window, view }));
+    schedule_dismiss(cx);
 }
 
 /// Close the OSD window.
 fn close_osd(cx: &mut App) {
-    if let Some(state) = crate::windows::ShellWindows::osd(cx) {
-        crate::windows::ShellWindows::set_osd(cx, None);
-        let _ = cx.update_window(state.handle, |_, window, _cx| {
-            window.remove_window();
-        });
+    if let Some(state) = ShellWindows::take_osd(cx) {
+        state.window.close(cx);
     }
 }
 

@@ -1,6 +1,6 @@
 use gpui::{
-    App, Bounds, DisplayId, WindowBackgroundAppearance, WindowBounds, WindowKind, WindowOptions,
-    layer_shell::*, point, prelude::*, px,
+    App, AsyncApp, Bounds, DisplayId, WindowBackgroundAppearance, WindowBounds, WindowKind,
+    WindowOptions, layer_shell::*, point, prelude::*, px,
 };
 
 use futures::StreamExt;
@@ -73,11 +73,13 @@ fn window_options(display_id: Option<DisplayId>, cx: &App) -> WindowOptions {
     }
 }
 
-fn open_with_config(display_id: Option<DisplayId>, cx: &mut App) -> bool {
-    match cx.open_window(window_options(display_id, cx), move |window, cx| {
+async fn open_with_config(display_id: Option<DisplayId>, cx: &mut AsyncApp) -> bool {
+    let options = cx.update(|cx| window_options(display_id, cx));
+    let window = cx.open_window(options, move |window, cx| {
         record_window_display(window.window_handle(), display_id, cx);
         cx.new(|cx| Dock::new(display_id, cx))
-    }) {
+    });
+    match window.await {
         Ok(_) => true,
         Err(err) => {
             tracing::warn!("Failed to open dock window: {err}");
@@ -86,25 +88,25 @@ fn open_with_config(display_id: Option<DisplayId>, cx: &mut App) -> bool {
     }
 }
 
-fn open_all(cx: &mut App) -> usize {
+async fn open_all(cx: &mut AsyncApp) -> usize {
     let mut opened = 0;
-    let monitors = cx.config().dock.monitors;
-    let displays = cx.displays();
+    let (monitors, displays) = cx.update(|cx| (cx.config().dock.monitors, cx.displays()));
 
     match monitors {
         DockMonitors::PrimaryOnly => {
-            if open_with_config(cx.primary_display().map(|display| display.id()), cx) {
+            let primary = cx.update(|cx| cx.primary_display().map(|display| display.id()));
+            if open_with_config(primary, cx).await {
                 opened += 1;
             }
         }
         DockMonitors::All if displays.is_empty() => {
-            if open_with_config(None, cx) {
+            if open_with_config(None, cx).await {
                 opened += 1;
             }
         }
         DockMonitors::All => {
             for display in displays {
-                if open_with_config(Some(display.id()), cx) {
+                if open_with_config(Some(display.id()), cx).await {
                     opened += 1;
                 }
             }
@@ -114,14 +116,21 @@ fn open_all(cx: &mut App) -> usize {
     opened
 }
 
-pub fn reload(cx: &mut App) {
-    let old_windows: Vec<_> = cx
-        .windows()
-        .into_iter()
-        .filter(|handle| handle.downcast::<Dock>().is_some())
-        .collect();
+async fn reload(cx: &mut AsyncApp) {
+    let _reopening = crate::bar::REOPENING.lock().await;
+    reopen(cx).await;
+}
 
-    if open_all(cx) == 0 {
+/// Reopen the dock windows, with [`crate::bar::REOPENING`] already held.
+pub async fn reopen(cx: &mut AsyncApp) {
+    let old_windows: Vec<_> = cx.update(|cx| {
+        cx.windows()
+            .into_iter()
+            .filter(|handle| handle.downcast::<Dock>().is_some())
+            .collect()
+    });
+
+    if open_all(cx).await == 0 {
         tracing::warn!("Dock reload skipped closing old windows because no new dock window opened");
         return;
     }
@@ -163,10 +172,10 @@ pub fn init(cx: &mut App) {
         let mut layout = layout.skip(1);
         tracing::info!("Dock opened");
         // The bar may have opened the dock already, to put it after itself.
-        cx.update(reload);
+        reload(cx).await;
         while layout.next().await.is_some() {
             tracing::info!("Dock layout changed; reopening dock windows");
-            cx.update(reload);
+            reload(cx).await;
         }
     })
     .detach();

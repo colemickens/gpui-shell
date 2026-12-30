@@ -39,6 +39,7 @@ use crate::keybinds::{
     PageDown, PageUp, SecondaryConfirm, SelectAll, SelectLeft, SelectRight, SelectWordLeft,
     SelectWordRight, ToggleActions, WordLeft, WordRight,
 };
+use crate::windows::{OpenLauncher, ShellWindow, ShellWindows};
 
 /// Rows to jump on Page Up/Down.
 const ROWS_PER_PAGE: usize = 7;
@@ -1092,7 +1093,7 @@ enum NavKey {
 
 fn close(window: &mut Window, cx: &mut App) {
     modules::config::select::close(cx);
-    crate::windows::ShellWindows::set_launcher(cx, None);
+    ShellWindows::set_launcher(cx, None);
     window.remove_window();
 }
 
@@ -1233,24 +1234,26 @@ pub fn init(cx: &mut App) {
 /// - Open with `input`: replaces the input.
 /// - Open without `input`: closes it.
 pub fn toggle(input: Option<String>, cx: &mut App) {
-    if let Some(handle) = crate::windows::ShellWindows::take_launcher(cx) {
+    if let Some(open) = ShellWindows::take_launcher(cx) {
         if let Some(input_text) = input {
-            let update_result = handle.update(cx, |launcher, _, cx| {
-                launcher.set_input(input_text, cx);
+            let view = open.view.clone();
+            let updated = open.window.update(cx, |cx| {
+                let _ = view.update(cx, |launcher, cx| launcher.set_input(input_text, cx));
             });
-            if update_result.is_ok() {
-                crate::windows::ShellWindows::set_launcher(cx, Some(handle));
+            if updated {
+                ShellWindows::set_launcher(cx, Some(open));
                 return;
             }
         }
-        let _ = handle.update(cx, |_, window, _| {
-            window.remove_window();
-        });
+        open.window.close(cx);
         return;
     }
 
     let cfg = Config::global(cx).launcher.clone();
-    if let Ok(handle) = cx.open_window(
+    let launcher = cx.new(|cx| Launcher::new(input, cx));
+    let view = launcher.downgrade();
+    let window = ShellWindow::open(
+        cx,
         WindowOptions {
             titlebar: None,
             window_bounds: Some(WindowBounds::Windowed(Bounds {
@@ -1276,8 +1279,8 @@ pub fn toggle(input: Option<String>, cx: &mut App) {
             focus: true,
             ..Default::default()
         },
-        move |_, cx| cx.new(|cx| Launcher::new(input.clone(), cx)),
-    ) {
-        crate::windows::ShellWindows::set_launcher(cx, Some(handle));
-    }
+        move |_, _| launcher,
+        |cx| ShellWindows::set_launcher(cx, None),
+    );
+    ShellWindows::set_launcher(cx, Some(OpenLauncher { window, view }));
 }

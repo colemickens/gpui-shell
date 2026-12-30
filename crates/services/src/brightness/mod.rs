@@ -249,7 +249,9 @@ async fn run(data: Mutable<BrightnessData>, device_path: PathBuf, token: RunToke
         .listen()?
         .as_fd()
         .try_clone_to_owned()?;
-    let mut socket = AsyncFd::new(File::from(fd))?;
+    // SAFETY: the file owns the descriptor and is never swapped out below, so
+    // it stays open and unchanged for as long as the `AsyncFd` lives.
+    let mut socket = unsafe { AsyncFd::register(File::from(fd)) }?;
 
     // Read after subscribing, so a change in between is not lost.
     let initial = read_brightness(&device_path)?;

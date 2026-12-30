@@ -4,10 +4,9 @@ use std::f32::consts::PI;
 
 use crate::theme::{ActiveTheme, Fade, Opacity, Radius};
 use gpui::{
-    App, Hsla, IntoElement, PathBuilder, PathStyle, Pixels, RenderOnce, StrokeOptions, Styled,
-    Window, canvas, div, point, prelude::*, px, relative,
+    App, Hsla, IntoElement, LineCap, PathBuilder, PathStyle, Pixels, RenderOnce, StrokeOptions,
+    Styled, Window, canvas, div, point, prelude::*, px, relative,
 };
-use lyon::tessellation::LineCap;
 
 // -------------------- ProgressBar --------------------
 
@@ -176,10 +175,11 @@ impl RenderOnce for CircularProgress {
                 // a partial arc look like SVG `stroke-linecap="round"`.
                 let progress = (value / max_value).clamp(0.0, 1.0);
                 if progress > 0.0 {
-                    let stroke_opts = StrokeOptions::default()
-                        .with_line_width(f32::from(stroke_width))
-                        .with_start_cap(LineCap::Round)
-                        .with_end_cap(LineCap::Round);
+                    let stroke_opts = StrokeOptions {
+                        line_width: f32::from(stroke_width),
+                        line_cap: LineCap::Round,
+                        ..Default::default()
+                    };
                     let mut pb = PathBuilder::default().with_style(PathStyle::Stroke(stroke_opts));
 
                     if progress >= 0.999 {

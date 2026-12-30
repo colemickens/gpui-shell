@@ -736,8 +736,10 @@ fn scroll_target_workspace(state: &CompositorState, dir: i32) -> Option<i32> {
 /// Decode `ext_workspace_handle_v1::Coordinates` native-endian u32 array.
 fn decode_u32_array(bytes: &[u8]) -> Vec<u32> {
     bytes
-        .chunks_exact(4)
-        .map(|chunk| u32::from_ne_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|chunk| u32::from_ne_bytes(*chunk))
         .collect()
 }
 
