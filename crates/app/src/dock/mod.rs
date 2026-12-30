@@ -19,7 +19,7 @@ use std::collections::HashMap;
 use ui::patterns::surface_radius;
 use ui::{
     ActiveTheme, Color, Icon, IconName, IconSize, Motion, Radius, Spacing, SpringConfigExt,
-    TextSize, mix, nested_radius,
+    StyledExt, TextSize, mix, nested_radius,
 };
 
 use crate::config::{ActiveConfig, ConfigSignals, State};
@@ -657,6 +657,7 @@ impl Render for Dock {
 
         div()
             .id("dock")
+            .theme_font(cx)
             .flex()
             .when(is_vertical, |element| element.flex_col())
             .when(stretch && is_vertical, |element| element.h_full())

@@ -55,6 +55,8 @@ pub struct Theme {
     pub palette: Base16Palette,
     /// User overrides layered on top of the palette expansion.
     pub overrides: ThemeColorsRefinement,
+    /// Family all text is set in; `None` is gpui's own default.
+    pub font_family: Option<SharedString>,
     /// Base font size.
     pub font_size: Pixels,
     /// Multiplier on every [`Radius`]: `0` square, `1` the token values.
@@ -80,6 +82,7 @@ impl Theme {
             colors: palette.into_colors(),
             palette,
             overrides: ThemeColorsRefinement::default(),
+            font_family: None,
             font_size: Self::DEFAULT_FONT_SIZE,
             radius_scale: Self::DEFAULT_RADIUS_SCALE,
             opacity: Self::DEFAULT_OPACITY,
@@ -98,6 +101,14 @@ impl Theme {
     /// The opacity [`surface`](Self::surface) would use.
     pub fn surface_opacity(&self, opacity: Option<f32>) -> f32 {
         opacity.unwrap_or(self.opacity).clamp(0.0, 1.0)
+    }
+
+    /// Set the font family. A blank name means none, not a font called "".
+    pub fn set_font_family(&mut self, family: Option<&str>) {
+        self.font_family = family
+            .map(str::trim)
+            .filter(|family| !family.is_empty())
+            .map(|family| SharedString::from(family.to_owned()));
     }
 
     pub fn set_radius_scale(&mut self, scale: f32) {
@@ -120,7 +131,7 @@ impl Theme {
         self.appearance
     }
 
-    /// Swap the palette, keeping the current overrides and font size.
+    /// Swap the palette, keeping the current overrides and font.
     pub fn set_palette(&mut self, name: impl Into<SharedString>, palette: Base16Palette) {
         self.name = name.into();
         self.appearance = palette.appearance();
@@ -194,6 +205,9 @@ impl ActiveTheme for App {
 #[serde(default, deny_unknown_fields)]
 pub struct StoredTheme {
     pub name: String,
+    /// Font family for all text; unset, gpui's default.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub font_family: Option<String>,
     pub font_size: f32,
     /// Corner radius multiplier: `0.0` square everywhere, `1.0` the default.
     pub radius_scale: f32,
@@ -215,6 +229,7 @@ impl StoredTheme {
     pub fn from_theme(theme: &Theme) -> Self {
         Self {
             name: theme.name.to_string(),
+            font_family: theme.font_family.as_ref().map(ToString::to_string),
             font_size: theme.font_size.into(),
             radius_scale: theme.radius_scale,
             opacity: theme.opacity,
@@ -225,6 +240,7 @@ impl StoredTheme {
 
     pub fn into_theme(self) -> Theme {
         let mut theme = Theme::from_palette(self.name, self.base16);
+        theme.set_font_family(self.font_family.as_deref());
         theme.font_size = px(self.font_size);
         theme.set_radius_scale(self.radius_scale);
         theme.set_opacity(self.opacity);
@@ -310,6 +326,31 @@ mod tests {
         };
         theme.set_palette("Other", Base16Palette::default());
         assert_eq!(theme.font_size, px(18.0));
+    }
+
+    /// The family is the user's too: a palette swap and a save keep it.
+    #[test]
+    fn font_family_survives_a_palette_swap_and_a_round_trip() {
+        let mut theme = Theme::default();
+        theme.set_font_family(Some("Noto Sans"));
+        theme.set_palette("Other", Base16Palette::default());
+
+        let encoded = toml::to_string_pretty(&StoredTheme::from_theme(&theme)).unwrap();
+        let restored: StoredTheme = toml::from_str(&encoded).unwrap();
+        assert_eq!(
+            restored.into_theme().font_family.as_deref(),
+            Some("Noto Sans")
+        );
+    }
+
+    #[test]
+    fn an_unset_or_blank_font_family_is_the_default_and_is_not_written() {
+        let theme: StoredTheme = toml::from_str("font_family = \" \"\n").unwrap();
+        let theme = theme.into_theme();
+        assert_eq!(theme.font_family, None);
+
+        let encoded = toml::to_string_pretty(&StoredTheme::from_theme(&theme)).unwrap();
+        assert!(!encoded.contains("font_family"), "{encoded}");
     }
 
     /// Like the font size, the corner style and opacity are the user's, not

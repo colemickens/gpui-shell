@@ -11,6 +11,7 @@ use crate::styles::ElevationIndex;
 use crate::components::label::{Label, LabelCommon};
 use crate::components::stack::v_flex;
 use crate::theme::TextSize;
+use crate::traits::StyledExt;
 
 /// An elevated hover card with a title and optional metadata line.
 pub struct Tooltip {
@@ -60,6 +61,7 @@ impl Render for Tooltip {
 
         // Outer offset keeps the card from appearing directly under the cursor.
         div()
+            .theme_font(cx)
             .pl(Spacing::XSmall.pixels())
             .pt(Spacing::Small.pixels())
             .child(
