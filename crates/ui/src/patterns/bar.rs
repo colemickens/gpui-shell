@@ -212,14 +212,18 @@ fn section(
         div()
             .flex()
             .h_full()
-            .min_w(px(0.))
             .items_center()
             .when(has_center, |el| el.flex_1())
             .gap(gap)
+            // Beside a centre section the ends keep their content's width, so
+            // a full end takes room from the centre instead of being cut off.
+            .when(!has_center || matches!(align, Align::Center), |el| {
+                el.min_w(px(0.)).overflow_hidden()
+            })
             .map(|el| match align {
-                Align::Start => el.justify_start().overflow_hidden(),
-                Align::Center => el.justify_center().overflow_hidden(),
-                Align::End => el.justify_end().overflow_hidden(),
+                Align::Start => el.justify_start(),
+                Align::Center => el.justify_center(),
+                Align::End => el.justify_end(),
             })
             .children(segments)
     }
