@@ -61,7 +61,7 @@ pub use status::ServiceStatus;
 pub use sysinfo::{DiskInfo, NetworkInfo, SysInfoData, SysInfoSubscriber};
 pub use themes::{
     Base16Palette, Base16Scheme, PROVIDERS as THEME_PROVIDERS, ThemeProvider, ThemeRepository,
-    load_stylix_scheme,
+    load_scheme_file, load_stylix_scheme,
 };
 pub use tray::{
     MenuLayout, MenuLayoutProps, TrayCommand, TrayData, TrayIcon, TrayItem, TraySubscriber,

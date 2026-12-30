@@ -11,22 +11,25 @@ mod registry;
 use std::collections::{HashMap, HashSet};
 use std::time::SystemTime;
 
+use anyhow::Context as _;
 use gpui::{
     AnyElement, App, Context, FontWeight, Hsla, Pixels, SharedString, Window, div, prelude::*, px,
 };
-use services::{THEME_PROVIDERS, ThemeProvider, ThemeRepository, load_stylix_scheme};
+use services::{
+    THEME_PROVIDERS, ThemeProvider, ThemeRepository, load_scheme_file, load_stylix_scheme,
+};
 use ui::{
-    ActiveTheme, Base16Palette, Color, Icon, IconName, IconSize, Radius, Spacing, TextSize, Theme,
-    builtin_schemes,
+    ActiveTheme, Appearance, Base16Palette, Color, Icon, IconName, IconSize, Radius, Spacing,
+    TextSize, Theme, builtin_schemes,
 };
 
 use self::config::ThemesConfig;
 use self::registry::RegistryPage;
-use crate::config::Config;
+use crate::config::theme::follow::{self, Scheme};
 use crate::launcher::action::{Action, ActionPanel, Outcome};
 use crate::launcher::content::{Content, Dropdown, DropdownItem, EmptyView, Item, List, Section};
 use crate::launcher::modules::wallpaper::{
-    GeneratedTheme, generated_palettes, generated_theme_name, wallpaper_of_theme_name,
+    GeneratedTheme, expand_tilde, generated_palettes, generated_theme_name, wallpaper_of_theme_name,
 };
 use crate::launcher::page::{LauncherPage, ModuleDescriptor, ModuleMeta};
 
@@ -179,6 +182,8 @@ impl ThemeModule {
         cx.default_global::<GeneratedTheme>();
         cx.observe_global::<GeneratedTheme>(|this, cx| this.rebuild(cx))
             .detach();
+        // A pick or a mode change decides whether the reset row is listed.
+        cx.observe_global::<Theme>(|_, cx| cx.notify()).detach();
 
         let mut module = Self {
             loaded: builtin_entries(),
@@ -257,6 +262,8 @@ impl ThemeModule {
                     this.fetch_errors.insert(provider.id, error.into());
                 }
                 this.reload(cx);
+                // One of the new schemes may be a default that was missing.
+                follow::reload_defaults(cx);
             })
             .ok();
         })
@@ -393,31 +400,50 @@ fn builtin_entries() -> Vec<Entry> {
         .collect()
 }
 
-fn hex_palette(p: &services::Base16Palette) -> Result<Base16Palette, ()> {
+fn hex_palette(p: &services::Base16Palette) -> anyhow::Result<Base16Palette> {
     Base16Palette::from_hex(&[
         &p.base00, &p.base01, &p.base02, &p.base03, &p.base04, &p.base05, &p.base06, &p.base07,
         &p.base08, &p.base09, &p.base0a, &p.base0b, &p.base0c, &p.base0d, &p.base0e, &p.base0f,
     ])
-    .map_err(drop)
 }
 
-/// Make `palette` the theme and save it to `theme.toml`, keeping the user's
-/// font size, radius scale, opacity and token overrides.
-pub(crate) fn apply_palette(name: SharedString, palette: Base16Palette, cx: &mut App) {
-    let mut theme = cx.theme().clone();
-    theme.set_palette(name, palette);
-    apply_theme(theme, cx);
+/// Look schemes up the way `config.toml` names them: by the name the list
+/// shows, in any case, or by the path of a base16 YAML file. Reads the disk.
+pub(crate) fn find_schemes(wanted: &[&str]) -> Vec<anyhow::Result<Scheme>> {
+    let is_path = |wanted: &str| wanted.starts_with(['/', '~']);
+    let entries = if wanted.iter().all(|wanted| is_path(wanted)) {
+        Vec::new()
+    } else {
+        load().entries
+    };
+    wanted
+        .iter()
+        .map(|wanted| {
+            if is_path(wanted) {
+                return scheme_from_file(wanted);
+            }
+            entries
+                .iter()
+                .find(|entry| entry.name.to_lowercase() == wanted.to_lowercase())
+                .map(|entry| Scheme {
+                    name: entry.name.to_string(),
+                    base16: entry.palette,
+                })
+                .with_context(|| {
+                    format!("No theme is called \"{wanted}\". It may need downloading first")
+                })
+        })
+        .collect()
 }
 
-/// Install `theme` and save it to `theme.toml`.
-pub(crate) fn apply_theme(theme: Theme, cx: &mut App) {
-    Theme::set(theme.clone(), cx);
-    cx.background_spawn(async move {
-        if let Err(err) = Config::save_theme_value(&theme) {
-            tracing::warn!("Failed to persist theme: {err}");
-        }
+fn scheme_from_file(path: &str) -> anyhow::Result<Scheme> {
+    let scheme =
+        load_scheme_file(&expand_tilde(path)).with_context(|| format!("Cannot use {path}"))?;
+    let base16 = hex_palette(&scheme.palette).with_context(|| format!("Cannot use {path}"))?;
+    Ok(Scheme {
+        name: scheme.name,
+        base16,
     })
-    .detach();
 }
 
 pub(crate) fn palette_is_active(palette: &Base16Palette, theme: &Theme) -> bool {
@@ -469,7 +495,12 @@ impl LauncherPage for ThemeModule {
         // Last, and only when no source filter is on, so it never gets in
         // the way of browsing - searching "font" or "opacity" finds it.
         if self.filter == Filter::All {
-            list = list.section(Section::new("More").item(appearance::entry_row(cx)));
+            let reset = follow::overridden_mode(cx).map(|mode| reset_row(mode, cx));
+            list = list.section(
+                Section::new("More")
+                    .items(reset)
+                    .item(appearance::entry_row(cx)),
+            );
         }
         list.into()
     }
@@ -515,13 +546,33 @@ impl LauncherPage for ThemeModule {
     }
 }
 
+/// Undoes a pick made while the theme follows light/dark mode.
+fn reset_row(mode: Appearance, cx: &Context<ThemeModule>) -> Item {
+    let (title, key) = match mode {
+        Appearance::Dark => ("Use the default dark theme", "default_dark"),
+        Appearance::Light => ("Use the default light theme", "default_light"),
+    };
+    Item::new("reset", title)
+        .subtitle(format!("Back to {key} from config.toml"))
+        .icon(IconName::Refresh)
+        .keywords("reset default theme")
+        .action(
+            Action::listener("Reset", cx, |_, _, cx| {
+                follow::reset_to_default(cx);
+                cx.notify();
+                Outcome::Stay
+            })
+            .icon(IconName::Refresh),
+        )
+}
+
 impl ThemeModule {
     fn item(&self, ix: usize, entry: &Entry, cx: &Context<Self>) -> Item {
         let actions = ActionPanel::new()
             .action(
                 Action::listener("Apply", cx, move |this, _, cx| {
                     if let Some(entry) = this.entries.get(ix) {
-                        apply_palette(entry.name.clone(), entry.palette, cx);
+                        follow::apply_palette(entry.name.clone(), entry.palette, cx);
                     }
                     Outcome::Stay
                 })

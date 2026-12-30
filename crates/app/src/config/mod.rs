@@ -4,7 +4,7 @@ mod persistence;
 mod signals;
 mod state;
 pub mod store;
-mod theme;
+pub(crate) mod theme;
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -16,6 +16,7 @@ use ui::{StoredTheme, Theme};
 
 pub use signals::ConfigSignals;
 pub use state::State;
+pub use theme::follow::ThemeConfig;
 
 use crate::state::AppState;
 
@@ -40,6 +41,7 @@ pub struct Config {
     pub dock: DockConfig,
     pub frame: FrameConfig,
     pub panels: PanelsConfig,
+    pub theme: ThemeConfig,
     /// Startup mode per service, keyed by the lowercased service name
     /// (`audio`, `tray`, ...). Services absent from the map start eagerly.
     /// Setting a mode from `;s` writes `state.toml`, which then overrides
@@ -62,6 +64,7 @@ impl Default for Config {
             dock: DockConfig::default(),
             frame: FrameConfig::default(),
             panels: PanelsConfig::default(),
+            theme: ThemeConfig::default(),
             services: BTreeMap::new(),
             watch_config: true,
             watch_theme: true,
@@ -97,7 +100,7 @@ impl Config {
             }
         };
 
-        Theme::set(theme, cx);
+        theme::follow::set_file_theme(theme, cx);
         cx.set_global(config);
         State::init(cx);
         ConfigSignals::init(cx);
@@ -130,7 +133,7 @@ impl Config {
     fn reload_theme(cx: &mut App) {
         match theme::persistence::load_theme() {
             Ok(theme) => {
-                Theme::set(theme, cx);
+                theme::follow::set_file_theme(theme, cx);
                 AppState::notification(cx).clear_local(LocalSlot::ThemeError);
             }
             Err(err) => {
@@ -138,16 +141,6 @@ impl Config {
                 notify_parse_failure(LocalSlot::ThemeError, "theme.toml", &err, cx);
             }
         }
-    }
-
-    /// Persist current global theme colors to `theme.toml`.
-    pub fn save_theme(cx: &App) -> anyhow::Result<()> {
-        theme::persistence::save_theme(Theme::global(cx))
-    }
-
-    /// Persist a provided theme colors to `theme.toml`.
-    pub fn save_theme_value(theme: &Theme) -> anyhow::Result<()> {
-        theme::persistence::save_theme(theme)
     }
 
     fn start_hot_reload(cx: &mut App) {

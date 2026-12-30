@@ -15,9 +15,10 @@ use ui::{
 };
 
 use self::config::WallpaperConfig;
+use crate::config::theme::follow::apply_palette;
 use crate::launcher::action::{Action, Outcome};
 use crate::launcher::content::{Content, EmptyView, Grid, Item, ItemIcon};
-use crate::launcher::modules::theme::{apply_palette, palette_is_active};
+use crate::launcher::modules::theme::palette_is_active;
 use crate::launcher::page::{LauncherPage, ModuleDescriptor, ModuleMeta};
 use crate::state::AppState;
 
@@ -337,7 +338,7 @@ impl LauncherPage for WallpaperModule {
     }
 }
 
-fn expand_tilde(path: &str) -> PathBuf {
+pub(crate) fn expand_tilde(path: &str) -> PathBuf {
     if let Some(rest) = path.strip_prefix("~/")
         && let Ok(home) = std::env::var("HOME")
     {

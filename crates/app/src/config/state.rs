@@ -17,8 +17,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use gpui::{App, AppContext, Global};
 use serde::{Deserialize, Serialize};
 use services::ServiceMode;
+use ui::Appearance;
 
 use super::persistence::{config_dir, parse_toml, write_toml};
+use super::theme::follow::{ModeSchemes, Scheme};
 use super::{ActiveConfig, ConfigSignals};
 
 /// State written by the shell itself.
@@ -30,6 +32,8 @@ pub struct State {
     pinned: Option<Vec<String>>,
     /// Overrides `[services]`, per service.
     services: BTreeMap<String, ServiceMode>,
+    /// Overrides `theme.default_dark` and `theme.default_light`.
+    themes: ModeSchemes,
 }
 
 impl Global for State {}
@@ -77,6 +81,17 @@ impl State {
         cx.global_mut::<Self>()
             .services
             .insert(name.to_lowercase(), mode);
+        Self::save(cx);
+    }
+
+    /// The themes picked in the launcher while following light/dark mode.
+    pub fn themes(cx: &App) -> &ModeSchemes {
+        &cx.global::<Self>().themes
+    }
+
+    /// Pick a mode's theme, or drop the pick, and persist it.
+    pub fn set_theme(mode: Appearance, scheme: Option<Scheme>, cx: &mut App) {
+        cx.global_mut::<Self>().themes.set(mode, scheme);
         Self::save(cx);
     }
 
@@ -153,6 +168,7 @@ mod tests {
         let state = State {
             pinned: Some(vec!["firefox.desktop".to_string()]),
             services: modes(&[("tray", ServiceMode::Off)]),
+            ..State::default()
         };
 
         let encoded = toml::to_string_pretty(&state).expect("state serializes");

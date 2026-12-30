@@ -14,6 +14,10 @@ default dark theme is used; if it does not parse, the last good theme stays
 and a notification names the file. Hot reload picks up edits when
 `watch_theme = true` in `config.toml`.
 
+The `[base16]` palette and `name` are not used while `[theme]` in `config.toml`
+names [light and dark themes](/gpui-shell/reference/configuration/#light-and-dark-themes);
+everything else here still is.
+
 ## Top-level keys
 
 | Key | Default | Description |
