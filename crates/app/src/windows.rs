@@ -11,8 +11,8 @@ use std::task::Poll;
 use futures::FutureExt;
 use futures_signals::signal::{Mutable, Signal};
 use gpui::{
-    AnyElement, AnyWindowHandle, App, AvailableSpace, Bounds, Context, DisplayId, Entity, Global,
-    Pixels, PlatformDisplay, Point, Render, Size, Task, WeakEntity, Window,
+    AnyElement, AnyWindowHandle, App, AvailableSpace, Bounds, Context, DisplayId, Entity,
+    FontWeight, Global, Pixels, PlatformDisplay, Point, Render, Size, Task, WeakEntity, Window,
     WindowBackgroundAppearance, WindowBounds, WindowKind, WindowOptions, div, layer_shell::*,
     point, prelude::*, px, size,
 };
@@ -45,7 +45,8 @@ impl Default for PanelsConfig {
     }
 }
 
-/// The fill every panel paints with: the theme surface at `[panels] opacity`.
+/// What every panel paints with: the theme surface at `[panels] opacity`, and
+/// the bar's text weight, so a panel reads like the bar that opened it.
 pub trait ShellPanel: Styled + Sized {
     fn shell_panel(self, cx: &App) -> Self;
 }
@@ -53,6 +54,7 @@ pub trait ShellPanel: Styled + Sized {
 impl<T: Styled> ShellPanel for T {
     fn shell_panel(self, cx: &App) -> Self {
         self.panel_surface_with(crate::config::Config::global(cx).panels.opacity, cx)
+            .font_weight(FontWeight::MEDIUM)
     }
 }
 

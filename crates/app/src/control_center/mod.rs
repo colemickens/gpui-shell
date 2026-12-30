@@ -262,11 +262,12 @@ impl Render for ControlCenter {
                                                 div()
                                                     .text_size(TextSize::Small.rems())
                                                     .text_color(text_primary)
+                                                    .font_weight(gpui::FontWeight::BOLD)
                                                     .child(battery_line),
                                             )
                                             .child(
                                                 div()
-                                                    .text_size(TextSize::XSmall.rems())
+                                                    .text_size(TextSize::Small.rems())
                                                     .text_color(text_muted)
                                                     .truncate()
                                                     .child(battery_sub),

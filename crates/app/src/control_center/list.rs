@@ -23,7 +23,7 @@ pub fn section(
                 .flex_1()
                 .text_size(TextSize::Small.rems())
                 .text_color(cx.theme().colors.text)
-                .font_weight(gpui::FontWeight::MEDIUM)
+                .font_weight(gpui::FontWeight::BOLD)
                 .child(title),
         );
 
@@ -38,7 +38,7 @@ pub fn section(
 /// Small muted line under the header, e.g. "Scanning...".
 pub fn hint(text: &'static str, cx: &App) -> Div {
     div()
-        .text_size(TextSize::XSmall.rems())
+        .text_size(TextSize::Small.rems())
         .text_color(cx.theme().colors.text_muted)
         .child(text)
 }

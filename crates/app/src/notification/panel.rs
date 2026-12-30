@@ -102,6 +102,7 @@ impl Render for NotificationCenter {
                         div()
                             .text_size(TextSize::Small.rems())
                             .text_color(theme.colors.text)
+                            .font_weight(gpui::FontWeight::BOLD)
                             .child("Notifications"),
                     )
                     .child(

@@ -81,7 +81,7 @@ fn render_vpn_item(
                     .flex()
                     .items_center()
                     .gap(Spacing::XSmall.pixels())
-                    .text_size(TextSize::XSmall.rems())
+                    .text_size(TextSize::Small.rems())
                     .text_color(text_muted)
                     .child(label)
                     .child(Spinner::new().size(IconSize::XSmall)),

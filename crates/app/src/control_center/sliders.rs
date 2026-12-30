@@ -174,7 +174,7 @@ fn render_percentage_label(percent: u8, cx: &App) -> impl IntoElement {
 
     div()
         .w(px(32.))
-        .text_size(TextSize::XSmall.rems())
+        .text_size(TextSize::Small.rems())
         .text_color(theme.colors.text_muted)
         .text_right()
         .child(format!("{}%", percent))
@@ -234,7 +234,7 @@ fn render_adjustment_button(
         })
         .child(
             div()
-                .text_size(TextSize::XSmall.rems())
+                .text_size(TextSize::Small.rems())
                 .text_color(text_muted)
                 .child(label),
         )

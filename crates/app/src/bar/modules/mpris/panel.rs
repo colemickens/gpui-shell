@@ -159,12 +159,12 @@ impl MprisPanel {
                     .child(
                         Label::new(Self::title_for(&player))
                             .size(TextSize::Small)
-                            .weight(FontWeight::MEDIUM)
+                            .weight(FontWeight::BOLD)
                             .truncate(),
                     )
                     .child(
                         Label::new(Self::artists_for(&player).unwrap_or_else(|| "No track".into()))
-                            .size(TextSize::XSmall)
+                            .size(TextSize::Small)
                             .color(Color::Muted)
                             .truncate(),
                     ),
@@ -172,7 +172,7 @@ impl MprisPanel {
             .child(
                 div().flex_none().whitespace_nowrap().child(
                     Label::new(Self::status_text(player.state))
-                        .size(TextSize::XSmall)
+                        .size(TextSize::Small)
                         .color(Color::Custom(status_color)),
                 ),
             );
@@ -237,7 +237,7 @@ impl MprisPanel {
                             .gap(Spacing::XSmall.pixels())
                             .child(
                                 Label::new(footer)
-                                    .size(TextSize::XSmall)
+                                    .size(TextSize::Small)
                                     .color(Color::Muted)
                                     .truncate(),
                             )

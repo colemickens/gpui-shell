@@ -89,7 +89,7 @@ pub(super) fn notification_card_body<V: 'static>(
                     div()
                         .flex_1()
                         .min_w_0()
-                        .text_size(TextSize::XSmall.rems())
+                        .text_size(TextSize::Small.rems())
                         .text_color(app_name_color)
                         .overflow_hidden()
                         .text_ellipsis()
@@ -99,7 +99,7 @@ pub(super) fn notification_card_body<V: 'static>(
                 .child(
                     div()
                         .flex_shrink_0()
-                        .text_size(TextSize::XSmall.rems())
+                        .text_size(TextSize::Small.rems())
                         .text_color(theme.colors.text_muted)
                         .child(timestamp),
                 )
@@ -133,7 +133,7 @@ pub(super) fn notification_card_body<V: 'static>(
                         .child(
                             div()
                                 .text_size(TextSize::Small.rems())
-                                .font_weight(FontWeight::MEDIUM)
+                                .font_weight(FontWeight::BOLD)
                                 .text_color(theme.colors.text)
                                 .line_height(px(18.0))
                                 .text_ellipsis()
@@ -178,7 +178,7 @@ fn app_icon_slot<V>(notification: &Notification, cx: &Context<V>) -> AnyElement 
             .flex()
             .items_center()
             .justify_center()
-            .text_size(TextSize::XSmall.rems())
+            .text_size(TextSize::Small.rems())
             .text_color(theme.colors.text_muted)
             .child(icon_fallback(
                 &notification.app_name,
