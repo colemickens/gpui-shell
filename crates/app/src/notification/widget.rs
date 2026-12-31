@@ -1,11 +1,13 @@
 //! The bell in the bar: unread count, do-not-disturb state, and the
 //! notification center behind a click.
 
-use gpui::{AnyElement, App, ClickEvent, Context, Pixels, Point, Window, prelude::*};
+use gpui::{AnyElement, App, Context, Pixels, Point, Window, prelude::*};
 use services::{NotificationCommand, NotificationData, NotificationSubscriber};
-use ui::{ButtonCommon, ButtonLike, ButtonStyle, Clickable, IconName, LabelCommon, TextSize};
+use ui::{IconName, LabelCommon, TextSize};
 
-use crate::bar::modules::{BarCtx, BarWidget, BarWidgetDescriptor, BarWidgetMeta, boxed, style};
+use crate::bar::modules::{
+    BarCtx, BarWidget, BarWidgetDescriptor, BarWidgetMeta, ClickHandler, boxed, style,
+};
 use crate::config::{ActiveConfig, Config};
 use crate::state::{AppState, watch};
 use crate::windows::{PanelConfig, PanelSize, ShellWindows, panel_placement_from_event};
@@ -77,38 +79,30 @@ impl NotificationWidget {
         };
         let unread = self.data.unread_count;
 
-        ButtonLike::new("notification-widget")
-            .style(ButtonStyle::Transparent)
-            .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {
-                this.toggle_center(event.position(), window, cx)
-            }))
-            .child(
-                style::stack(ctx)
-                    .justify_center()
-                    .gap(ctx.metrics.gap)
-                    .child(style::icon_in(
-                        ctx,
-                        icon,
-                        if self.data.dnd {
-                            ctx.ink.muted
-                        } else {
-                            ctx.ink.text
-                        },
-                    ))
-                    .when(unread > 0, |el| {
-                        el.child(
-                            style::label_in(ctx, unread.to_string(), ctx.ink.accent)
-                                .size(TextSize::XSmall),
-                        )
-                    }),
-            )
+        style::stack(ctx)
+            .justify_center()
+            .gap(ctx.metrics.gap)
+            .child(style::icon_in(
+                ctx,
+                icon,
+                if self.data.dnd {
+                    ctx.ink.muted
+                } else {
+                    ctx.ink.text
+                },
+            ))
+            .when(unread > 0, |el| {
+                el.child(
+                    style::label_in(ctx, unread.to_string(), ctx.ink.accent).size(TextSize::XSmall),
+                )
+            })
             .into_any_element()
     }
 }
 
 impl BarWidget for NotificationWidget {
-    fn is_interactive(&self) -> bool {
-        true
+    fn on_click(&self) -> Option<ClickHandler<Self>> {
+        Some(|this, event, window, cx| this.toggle_center(event.position(), window, cx))
     }
 
     fn render_vertical(

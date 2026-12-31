@@ -2,11 +2,11 @@
 //!
 //! A widget is an entity with two render methods, one per orientation, that
 //! take the [`BarCtx`] the bar hands it. It declares its chrome (shell and
-//! interactivity) and the host draws it: the widget never builds a chip.
+//! click handler) and the host draws it: the widget never builds a chip.
 //! Each widget directory exposes a [`BarWidgetDescriptor`]; `mod.rs` lists
 //! them once.
 
-use gpui::{AnyElement, App, AppContext, Context, Entity, IntoElement, Window};
+use gpui::{AnyElement, App, AppContext, ClickEvent, Context, Entity, IntoElement, Window};
 use ui::IconName;
 use ui::patterns::BarChip;
 
@@ -22,6 +22,9 @@ pub(crate) enum BarWidgetShell {
     /// Several items side by side (workspaces, tray).
     Group,
 }
+
+/// What a click anywhere on a widget's chip does.
+pub(crate) type ClickHandler<W> = fn(&mut W, &ClickEvent, &mut Window, &mut Context<W>);
 
 /// What a bar widget renders. `Self` is an entity, so handlers come from
 /// `cx.listener`; it never implements `Render`, the host does.
@@ -40,9 +43,10 @@ pub(crate) trait BarWidget: Sized + 'static {
         cx: &mut Context<Self>,
     ) -> AnyElement;
 
-    /// Clickable: the chip paints a hover and a pointer cursor.
-    fn is_interactive(&self) -> bool {
-        false
+    /// Makes the whole chip a button, with a hover and a pointer cursor.
+    /// Return `None` when the items inside handle their own clicks.
+    fn on_click(&self) -> Option<ClickHandler<Self>> {
+        None
     }
 
     fn shell(&self) -> BarWidgetShell {
@@ -101,10 +105,14 @@ pub(crate) fn boxed<W: BarWidget>(
     Box::new(cx.new(new))
 }
 
+/// A [`ClickHandler`] bound to its widget.
+type HostClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+
 /// A widget entity with its type erased, so one host type serves them all.
 pub(crate) trait DynWidget {
     fn render(&self, ctx: &BarCtx, window: &mut Window, cx: &mut App) -> AnyElement;
-    fn chrome(&self, cx: &App) -> (BarWidgetShell, bool);
+    fn shell(&self, cx: &App) -> BarWidgetShell;
+    fn on_click(&self, cx: &App) -> Option<HostClickHandler>;
     /// Re-render the host when the widget notifies; the widget is not a view.
     fn observe(&self, cx: &mut Context<WidgetHost>);
 }
@@ -120,9 +128,16 @@ impl<W: BarWidget> DynWidget for Entity<W> {
         })
     }
 
-    fn chrome(&self, cx: &App) -> (BarWidgetShell, bool) {
-        let widget = self.read(cx);
-        (widget.shell(), widget.is_interactive())
+    fn shell(&self, cx: &App) -> BarWidgetShell {
+        self.read(cx).shell()
+    }
+
+    fn on_click(&self, cx: &App) -> Option<HostClickHandler> {
+        let handler = self.read(cx).on_click()?;
+        let widget = self.clone();
+        Some(Box::new(move |event, window, cx| {
+            widget.update(cx, |widget, cx| handler(widget, event, window, cx));
+        }))
     }
 
     fn observe(&self, cx: &mut Context<WidgetHost>) {
@@ -148,7 +163,8 @@ impl WidgetHost {
 impl gpui::Render for WidgetHost {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let ctx = self.ctx.clone();
-        let (shell, interactive) = self.widget.chrome(cx);
+        let shell = self.widget.shell(cx);
+        let on_click = self.widget.on_click(cx);
         let content = self.widget.render(&ctx, window, cx);
         match shell {
             BarWidgetShell::None => content,
@@ -161,7 +177,8 @@ impl gpui::Render for WidgetHost {
                 })
                 .background(ctx.chip.background)
                 .border(ctx.chip.border)
-                .hover(interactive.then_some(ctx.chip.hover))
+                .hover(on_click.is_some().then_some(ctx.chip.hover))
+                .on_click(on_click)
                 .into_any_element(),
         }
     }

@@ -3,11 +3,11 @@
 mod config;
 pub use config::MprisConfig;
 
-use gpui::{AnyElement, App, ClickEvent, Context, Pixels, Point, Window, prelude::*, px};
+use gpui::{AnyElement, App, Context, Pixels, Point, Window, prelude::*, px};
 use services::{MprisData, PlaybackStatus};
-use ui::{ButtonCommon, ButtonLike, ButtonStyle, Clickable, IconName, LabelCommon};
+use ui::{IconName, LabelCommon};
 
-use super::{BarCtx, BarWidget, BarWidgetDescriptor, BarWidgetMeta, boxed, style};
+use super::{BarCtx, BarWidget, BarWidgetDescriptor, BarWidgetMeta, ClickHandler, boxed, style};
 use crate::config::{ActiveConfig, Config};
 use crate::state::AppState;
 use crate::state::watch;
@@ -118,46 +118,37 @@ impl Mpris {
         let chars = (max_width / f32::from(ctx.rhythm.icon()) * 2.) as usize;
         let label = (!ctx.vertical).then(|| self.label());
 
-        ButtonLike::new("mpris-widget")
-            .style(ButtonStyle::Transparent)
-            .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {
-                this.toggle_panel(event.position(), window, cx);
-            }))
-            .child(
-                style::stack(ctx)
-                    .justify_center()
-                    .gap(ctx.metrics.gap)
-                    .max_w(px(max_width))
-                    .overflow_hidden()
-                    .child(style::icon(ctx, self.icon()))
-                    .when_some(label, |el, (title, artist)| {
-                        let title_chars = if artist.is_some() {
-                            chars * 2 / 3
-                        } else {
-                            chars
-                        };
+        style::stack(ctx)
+            .justify_center()
+            .gap(ctx.metrics.gap)
+            .max_w(px(max_width))
+            .overflow_hidden()
+            .child(style::icon(ctx, self.icon()))
+            .when_some(label, |el, (title, artist)| {
+                let title_chars = if artist.is_some() {
+                    chars * 2 / 3
+                } else {
+                    chars
+                };
+                el.child(style::label(ctx, style::fit_words(&title, title_chars)).truncate())
+                    .when_some(artist, |el, artist| {
                         el.child(
-                            style::label(ctx, style::fit_words(&title, title_chars)).truncate(),
-                        )
-                        .when_some(artist, |el, artist| {
-                            el.child(
-                                style::label_in(
-                                    ctx,
-                                    style::fit_words(&artist, chars - title_chars),
-                                    ctx.ink.muted,
-                                )
-                                .truncate(),
+                            style::label_in(
+                                ctx,
+                                style::fit_words(&artist, chars - title_chars),
+                                ctx.ink.muted,
                             )
-                        })
-                    }),
-            )
+                            .truncate(),
+                        )
+                    })
+            })
             .into_any_element()
     }
 }
 
 impl BarWidget for Mpris {
-    fn is_interactive(&self) -> bool {
-        true
+    fn on_click(&self) -> Option<ClickHandler<Self>> {
+        Some(|this, event, window, cx| this.toggle_panel(event.position(), window, cx))
     }
 
     fn render_vertical(

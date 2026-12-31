@@ -2,9 +2,9 @@
 
 use gpui::{AnyElement, Context, Window, prelude::*};
 use services::{ColorScheme, ColorSchemeCommand};
-use ui::{ButtonCommon, ButtonLike, ButtonStyle, Clickable, IconName};
+use ui::IconName;
 
-use super::{BarCtx, BarWidget, BarWidgetDescriptor, BarWidgetMeta, boxed, style};
+use super::{BarCtx, BarWidget, BarWidgetDescriptor, BarWidgetMeta, ClickHandler, boxed, style};
 use crate::state::{AppState, watch};
 
 pub const fn descriptor() -> BarWidgetDescriptor {
@@ -42,17 +42,15 @@ impl ColorSchemeWidget {
         } else {
             IconName::Sun
         };
-        ButtonLike::new("color-scheme")
-            .style(ButtonStyle::Transparent)
-            .on_click(|_, _, cx| AppState::color_scheme(cx).dispatch(ColorSchemeCommand::Toggle))
-            .child(style::icon(ctx, icon))
-            .into_any_element()
+        style::icon(ctx, icon).into_any_element()
     }
 }
 
 impl BarWidget for ColorSchemeWidget {
-    fn is_interactive(&self) -> bool {
-        true
+    fn on_click(&self) -> Option<ClickHandler<Self>> {
+        Some(|_, _, _, cx| {
+            AppState::color_scheme(cx).dispatch(ColorSchemeCommand::Toggle);
+        })
     }
 
     fn render_vertical(

@@ -4,12 +4,12 @@
 
 use gpui::{AnyElement, Context, Hsla, Window, prelude::*};
 use services::SysInfoData;
-use ui::{ButtonCommon, ButtonLike, ButtonStyle, Clickable, IconName};
+use ui::IconName;
 
 mod config;
 pub use config::SysInfoConfig;
 
-use super::{BarCtx, BarWidget, BarWidgetDescriptor, BarWidgetMeta, boxed, style};
+use super::{BarCtx, BarWidget, BarWidgetDescriptor, BarWidgetMeta, ClickHandler, boxed, style};
 use crate::config::ActiveConfig;
 use crate::launcher;
 use crate::state::AppState;
@@ -126,29 +126,24 @@ impl SysInfo {
     fn render(&self, ctx: &BarCtx, cx: &mut Context<Self>) -> AnyElement {
         let stats = self.stats(ctx, &cx.config().bar.modules.sysinfo);
 
-        ButtonLike::new("sysinfo-widget")
-            .style(ButtonStyle::Transparent)
-            .on_click(cx.listener(|_, _, _, cx| {
-                let prefix = cx.config().launcher.modules.sysinfo.prefix.clone();
-                launcher::toggle(Some(prefix), cx);
-            }))
-            .child(
-                style::stack(ctx)
-                    .justify_center()
-                    .gap(ctx.metrics.gap)
-                    .children(
-                        stats
-                            .into_iter()
-                            .map(|stat| style::stat(ctx, stat.icon, stat.text, stat.color)),
-                    ),
+        style::stack(ctx)
+            .justify_center()
+            .gap(ctx.metrics.gap)
+            .children(
+                stats
+                    .into_iter()
+                    .map(|stat| style::stat(ctx, stat.icon, stat.text, stat.color)),
             )
             .into_any_element()
     }
 }
 
 impl BarWidget for SysInfo {
-    fn is_interactive(&self) -> bool {
-        true
+    fn on_click(&self) -> Option<ClickHandler<Self>> {
+        Some(|_, _, _, cx| {
+            let prefix = cx.config().launcher.modules.sysinfo.prefix.clone();
+            launcher::toggle(Some(prefix), cx);
+        })
     }
 
     fn render_vertical(

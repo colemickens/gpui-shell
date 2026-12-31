@@ -1,7 +1,8 @@
 //! Status bar chrome: the edge-anchored surface and the chip each widget sits in.
 
 use gpui::{
-    AnyElement, App, FontWeight, Hsla, IntoElement, Pixels, RenderOnce, Window, div, prelude::*, px,
+    AnyElement, App, ClickEvent, FontWeight, Hsla, IntoElement, Pixels, RenderOnce, Window, div,
+    prelude::*, px,
 };
 
 use crate::{ActiveTheme, Radius, Spacing, TextSize};
@@ -431,7 +432,10 @@ pub struct BarChip {
     background: Hsla,
     border: Option<Hsla>,
     hover: Option<Hsla>,
+    on_click: Option<ChipClickHandler>,
 }
+
+type ChipClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
 impl BarChip {
     pub fn new(content: impl IntoElement) -> Self {
@@ -443,6 +447,7 @@ impl BarChip {
             background: gpui::transparent_black(),
             border: None,
             hover: None,
+            on_click: None,
         }
     }
 
@@ -477,6 +482,13 @@ impl BarChip {
     /// Setting a hover colour also makes the chip look clickable.
     pub fn hover(mut self, hover: Option<Hsla>) -> Self {
         self.hover = hover;
+        self
+    }
+
+    /// Handles clicks on the whole chip, padding included. Its element id is
+    /// fixed, so render at most one clickable chip per view.
+    pub fn on_click(mut self, handler: Option<ChipClickHandler>) -> Self {
+        self.on_click = handler;
         self
     }
 }
@@ -520,6 +532,11 @@ impl RenderOnce for BarChip {
                 el.cursor_pointer().hover(move |style| style.bg(color))
             })
             .child(self.content);
+        // Only a clickable chip needs an id: several plain ones may share a view.
+        let chip = match self.on_click {
+            Some(handler) => chip.id("bar-chip").on_click(handler).into_any_element(),
+            None => chip.into_any_element(),
+        };
 
         if vertical {
             div()

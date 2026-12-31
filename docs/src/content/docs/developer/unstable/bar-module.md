@@ -155,8 +155,8 @@ Use `cx.background_executor().timer(..)` for timers, never
 The bar wraps the content in its chip; the widget only says which kind.
 Override `shell()` to return `BarWidgetShell::Group` for a strip of items
 (workspaces, tray) or `BarWidgetShell::None` to draw nothing when there is
-nothing to show, and `is_interactive()` to get the hover style on a widget
-that opens something.
+nothing to show. Override `on_click()` to make the whole chip, padding
+included, a button with the hover style.
 
 ### Data from a service
 
