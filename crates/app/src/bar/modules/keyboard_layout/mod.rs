@@ -5,9 +5,9 @@ pub use config::KeyboardLayoutConfig;
 
 use gpui::{AnyElement, Context, Window, prelude::*};
 use services::{CompositorCommand, CompositorState};
-use ui::{ButtonCommon, ButtonLike, ButtonStyle, Clickable, IconName, LabelLike};
+use ui::{IconName, LabelLike};
 
-use super::{BarCtx, BarWidget, BarWidgetDescriptor, BarWidgetMeta, boxed, style};
+use super::{BarCtx, BarWidget, BarWidgetDescriptor, BarWidgetMeta, ClickHandler, boxed, style};
 use crate::config::ActiveConfig;
 use crate::state::AppState;
 use crate::state::watch;
@@ -153,34 +153,27 @@ impl KeyboardLayout {
         let short_name = self.short_layout_name();
         let flag = config.show_flag.then(|| self.flag_for_layout()).flatten();
 
-        ButtonLike::new("keyboard-layout")
-            .style(ButtonStyle::Transparent)
-            .on_click(cx.listener(|this, _, _, _| {
-                this.next_layout();
-            }))
-            .child(
-                style::stack(ctx)
-                    .justify_center()
-                    .gap(ctx.metrics.gap)
-                    .map(|el| match flag {
-                        // A country emoji is a glyph, not an icon asset, so it
-                        // is sized as text - at the icon's rem size.
-                        Some(flag) => el.child(
-                            LabelLike::new()
-                                .size_rems(ctx.metrics.icon.rems())
-                                .child(flag),
-                        ),
-                        None => el.child(style::icon(ctx, KEYBOARD_ICON)),
-                    })
-                    .child(style::value(ctx, style::label(ctx, short_name))),
-            )
+        style::stack(ctx)
+            .justify_center()
+            .gap(ctx.metrics.gap)
+            .map(|el| match flag {
+                // A country emoji is a glyph, not an icon asset, so it
+                // is sized as text - at the icon's rem size.
+                Some(flag) => el.child(
+                    LabelLike::new()
+                        .size_rems(ctx.metrics.icon.rems())
+                        .child(flag),
+                ),
+                None => el.child(style::icon(ctx, KEYBOARD_ICON)),
+            })
+            .child(style::value(ctx, style::label(ctx, short_name)))
             .into_any_element()
     }
 }
 
 impl BarWidget for KeyboardLayout {
-    fn is_interactive(&self) -> bool {
-        true
+    fn on_click(&self) -> Option<ClickHandler<Self>> {
+        Some(|this, _, _, _| this.next_layout())
     }
 
     fn render_vertical(

@@ -15,12 +15,12 @@ use services::{
     ActiveConnectionInfo, AudioData, BluetoothData, BluetoothState, NetworkData, PrivacyData,
     UPowerData,
 };
-use ui::{ButtonCommon, ButtonLike, ButtonStyle, Clickable, IconName};
+use ui::IconName;
 
 mod config;
 pub use config::SettingsConfig;
 
-use super::{BarCtx, BarWidget, BarWidgetDescriptor, BarWidgetMeta, boxed, style};
+use super::{BarCtx, BarWidget, BarWidgetDescriptor, BarWidgetMeta, ClickHandler, boxed, style};
 use crate::config::Config;
 use crate::control_center::{
     CONTROL_CENTER_PANEL_MAX_HEIGHT, CONTROL_CENTER_PANEL_WIDTH, ControlCenter,
@@ -195,7 +195,7 @@ impl Settings {
             .into_any_element()
     }
 
-    fn render(&self, ctx: &BarCtx, cx: &mut Context<Self>) -> AnyElement {
+    fn render(&self, ctx: &BarCtx) -> AnyElement {
         let privacy_icons = self.privacy_icons(ctx.vertical);
         let volume_icon = icons::volume_icon(self.audio.sink_volume, self.audio.sink_muted);
         let power_profile_icon = icons::power_profile_icon(self.upower.power_profile);
@@ -207,56 +207,49 @@ impl Settings {
             ctx.metrics.icon_gap
         };
 
-        ButtonLike::new("settings-widget")
-            .style(ButtonStyle::Transparent)
-            .on_click(cx.listener(|this, event: &gpui::ClickEvent, window, cx| {
-                this.toggle_panel(event.position(), window, cx);
-            }))
-            .child(
-                style::stack(ctx)
-                    .justify_center()
-                    .gap(gap)
-                    .children(
-                        privacy_icons
-                            .iter()
-                            .map(|icon| style::icon_in(ctx, *icon, ctx.ink.status.error)),
-                    )
-                    .when(!ctx.vertical && !privacy_icons.is_empty(), |el| {
-                        el.child(style::divider(ctx))
-                    })
-                    .child(style::icon(ctx, volume_icon))
-                    .child(style::icon(ctx, self.network_icon()))
-                    .children(self.bluetooth_icon().map(|icon| style::icon(ctx, icon)))
-                    .when(ctx.vertical, |el| {
-                        el.child(style::icon(ctx, power_profile_icon))
-                    })
-                    .when(!ctx.vertical, |el| el.child(style::divider(ctx)))
-                    .child(self.render_battery_block(ctx)),
+        style::stack(ctx)
+            .justify_center()
+            .gap(gap)
+            .children(
+                privacy_icons
+                    .iter()
+                    .map(|icon| style::icon_in(ctx, *icon, ctx.ink.status.error)),
             )
+            .when(!ctx.vertical && !privacy_icons.is_empty(), |el| {
+                el.child(style::divider(ctx))
+            })
+            .child(style::icon(ctx, volume_icon))
+            .child(style::icon(ctx, self.network_icon()))
+            .children(self.bluetooth_icon().map(|icon| style::icon(ctx, icon)))
+            .when(ctx.vertical, |el| {
+                el.child(style::icon(ctx, power_profile_icon))
+            })
+            .when(!ctx.vertical, |el| el.child(style::divider(ctx)))
+            .child(self.render_battery_block(ctx))
             .into_any_element()
     }
 }
 
 impl BarWidget for Settings {
-    fn is_interactive(&self) -> bool {
-        true
+    fn on_click(&self) -> Option<ClickHandler<Self>> {
+        Some(|this, event, window, cx| this.toggle_panel(event.position(), window, cx))
     }
 
     fn render_vertical(
         &mut self,
         ctx: &BarCtx,
         _window: &mut Window,
-        cx: &mut Context<Self>,
+        _cx: &mut Context<Self>,
     ) -> AnyElement {
-        self.render(ctx, cx)
+        self.render(ctx)
     }
 
     fn render_horizontal(
         &mut self,
         ctx: &BarCtx,
         _window: &mut Window,
-        cx: &mut Context<Self>,
+        _cx: &mut Context<Self>,
     ) -> AnyElement {
-        self.render(ctx, cx)
+        self.render(ctx)
     }
 }

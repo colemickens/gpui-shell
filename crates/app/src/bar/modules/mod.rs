@@ -26,7 +26,7 @@ pub use mpris::MprisConfig;
 pub use settings::SettingsConfig;
 pub use sysinfo::SysInfoConfig;
 pub use tray::TrayConfig;
-pub(crate) use widget::{BarWidget, BarWidgetShell, boxed};
+pub(crate) use widget::{BarWidget, BarWidgetShell, ClickHandler, boxed};
 pub use widget::{BarWidgetDescriptor, BarWidgetMeta, Widget};
 pub use workspaces::WorkspacesConfig;
 
